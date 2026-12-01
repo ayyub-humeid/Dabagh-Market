@@ -1,0 +1,23 @@
+/* Dark Theme */
+
+.root {
+    -fx-bg: #1A1A2E;
+    -fx-surface: #222240;
+    -fx-primary: #40916C;
+    -fx-primary-hover: #52B788;
+    -fx-accent: #F4A261;
+    -fx-text: #E8E8E8;
+    -fx-text-muted: #9CA3AF;
+    -fx-border: #3A3A5C;
+    -fx-danger: #EF4444;
+    -fx-success: #22C55E;
+    -fx-sidebar-bg: #16162B;
+    -fx-nav-hover: #2A2A4A;
+    -fx-nav-active: #40916C;
+    -fx-nav-active-text: #FFFFFF;
+
+    -fx-font-family: "Segoe UI", "Inter", sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: -fx-bg;
+    -fx-text-fill: -fx-text;
+}

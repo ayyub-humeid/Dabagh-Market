@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.supermarket.controller.MainController"
+            styleClass="root-pane">
+
+    <!-- Sidebar -->
+    <left>
+        <VBox styleClass="sidebar" spacing="4" prefWidth="220">
+            <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
+
+            <Label text="Supermarket POS" styleClass="sidebar-title"/>
+            <Separator/>
+
+            <Button text="Dashboard" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Sales" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Products" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Customers" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Suppliers" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Purchases" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Accounts" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Expenses" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Reports" styleClass="nav-btn" maxWidth="Infinity"/>
+
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <Separator/>
+            <Button text="Backup" styleClass="nav-btn" maxWidth="Infinity"/>
+            <Button text="Settings" styleClass="nav-btn" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
+    <!-- Main content -->
+    <center>
+        <StackPane fx:id="contentArea" styleClass="content-area">
+            <Label text="Welcome" styleClass="placeholder-text"/>
+        </StackPane>
+    </center>
+
+</BorderPane>
