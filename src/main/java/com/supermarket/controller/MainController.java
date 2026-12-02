@@ -1,29 +1,109 @@
 package com.supermarket.controller;
 
+import com.supermarket.service.SettingsService;
+import com.supermarket.util.Theme;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Node;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+
+import java.sql.SQLException;
 
 public class MainController {
 
     @FXML
-    private BorderPane rootPane;
+    private VBox sidebar;
+
+    @FXML
+    private Label pageTitle;
+
+    @FXML
+    private Button themeButton;
+
+    @FXML
+    private Button menuButton;
 
     @FXML
     private StackPane contentArea;
 
+    private final ToggleGroup navigation = new ToggleGroup();
+    private SettingsService settings;
+    private Theme theme;
+
     @FXML
     private void initialize() {
+        menuButton.setGraphic(Icons.of(Icons.MENU));
+        for (Section section : Section.values()) {
+            if (section == Section.BACKUP) {
+                Region gap = new Region();
+                VBox.setVgrow(gap, Priority.ALWAYS);
+                sidebar.getChildren().add(gap);
+            }
+            ToggleButton item = new ToggleButton(section.title, Icons.of(section.icon));
+            item.getStyleClass().setAll("nav-item");
+            item.setMaxWidth(Double.MAX_VALUE);
+            item.setToggleGroup(navigation);
+            item.setUserData(section);
+            sidebar.getChildren().add(item);
+        }
+        navigation.selectedToggleProperty().addListener((property, previous, selected) -> {
+            if (selected == null) {
+                // Clicking the active item must not leave nothing selected.
+                navigation.selectToggle(previous);
+            } else {
+                show((Section) selected.getUserData());
+            }
+        });
+        navigation.selectToggle(navigation.getToggles().getFirst());
     }
 
-    public void setContent(String fxmlPath) {
+    /** Call once, after the view is placed in a scene. */
+    public void setUp(SettingsService settings) throws SQLException {
+        this.settings = settings;
+        applyTheme(settings.loadTheme());
+    }
+
+    @FXML
+    private void toggleSidebar() {
+        boolean visible = !sidebar.isVisible();
+        sidebar.setVisible(visible);
+        sidebar.setManaged(visible);
+    }
+
+    @FXML
+    private void toggleTheme() {
+        applyTheme(theme.other());
         try {
-            Node node = FXMLLoader.load(getClass().getResource(fxmlPath));
-            contentArea.getChildren().setAll(node);
-        } catch (Exception e) {
+            settings.saveTheme(theme);
+        } catch (SQLException e) {
             e.printStackTrace();
+            Alert alert = new Alert(Alert.AlertType.ERROR, "تعذر حفظ اختيار المظهر.");
+            alert.initOwner(contentArea.getScene().getWindow());
+            alert.setHeaderText(null);
+            alert.show();
         }
+    }
+
+    private void applyTheme(Theme newTheme) {
+        theme = newTheme;
+        theme.applyTo(contentArea.getScene().getStylesheets());
+        // The button names the mode it switches to.
+        themeButton.setText(theme == Theme.LIGHT ? "الوضع الليلي" : "الوضع النهاري");
+        themeButton.setGraphic(Icons.of(theme == Theme.LIGHT ? Icons.MOON : Icons.SUN));
+    }
+
+    private void show(Section section) {
+        pageTitle.setText(section.title);
+        Label placeholder = new Label("قسم " + section.title + " قيد الإعداد", Icons.of(section.icon));
+        placeholder.setContentDisplay(ContentDisplay.TOP);
+        placeholder.getStyleClass().add("empty-text");
+        contentArea.getChildren().setAll(placeholder);
     }
 }

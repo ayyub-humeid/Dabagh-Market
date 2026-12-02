@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn -q compile)",
+      "PowerShell(java -cp target\\\\classes \"C:\\\\Users\\\\ayoub\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\478ba7eb66e7c29d\\\\8ec11c75-552a-4073-bbd1-47bb91d2a953\\\\scratchpad\\\\ValueSmoke.java\")",
+      "Bash(\"C:/Users/ayoub/.claude/skills/impeccable/scripts/impeccable\" context *)",
+      "Read(//c/Users/ayoub/.claude/skills/impeccable/reference/**)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}

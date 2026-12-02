@@ -78,78 +78,24 @@
 
 ## Database Schema
 
-### Core Tables
+Full definition: `src/main/resources/db/schema.sql`
 
-```
-category (id, name)
+- Money: `*_agorot` integers. Quantity: `*_milli` integers (thousandths, so 1.250 kg is possible).
+- Customer and supplier balances are calculated from movements, never stored.
+- General debt payments apply to the total balance, so a debt has no stored remaining amount.
+- Mistaken payments are marked `corrected` and kept, with a history record.
 
-product (id, barcode UNIQUE, name, category_id FK, purchase_price_agorot, sale_price_agorot, quantity, unit)
+Tables: category, product, customer, supplier, account, invoice, invoice_line, invoice_payment, debt, debt_payment, purchase_invoice, purchase_line, purchase_payment, expense, refund, history, user, app_settings.
 
-customer (id, name, phone, notes, balance_agorot)
-  -- balance = total debts - total payments, updated on each transaction
-
-supplier (id, name, phone, notes, balance_agorot)
-
-account (id, name, owner, notes)
-  -- e.g. "JawwalPay", owner "Baraa"
-```
-
-### Sales
-
-```
-invoice (id, invoice_number UNIQUE, date_time, customer_id FK NULL, total_agorot, paid_agorot, remaining_agorot, status [active/cancelled/deleted], notes)
-
-invoice_line (id, invoice_id FK, product_id FK, product_name, quantity, unit, unit_price_agorot, line_total_agorot)
-
-invoice_payment (id, invoice_id FK, amount_agorot, method [cash/electronic], account_id FK NULL, date_time, notes)
-```
-
-### Debts & Collections
-
-```
-debt (id, customer_id FK, invoice_id FK NULL, amount_agorot, remaining_agorot, date_time, description, status [active/cancelled])
-  -- invoice_id NULL = direct debt
-
-debt_payment (id, debt_id FK NULL, customer_id FK, amount_agorot, method [cash/electronic], account_id FK NULL, date_time, notes)
-  -- debt_id NULL = general payment applied to balance
-```
-
-### Purchases
-
-```
-purchase_invoice (id, invoice_number UNIQUE, supplier_id FK, date_time, total_agorot, paid_agorot, remaining_agorot, notes)
-
-purchase_line (id, purchase_invoice_id FK, product_id FK, product_name, quantity, unit, unit_price_agorot, line_total_agorot)
-
-purchase_payment (id, purchase_invoice_id FK, amount_agorot, method [cash/electronic], account_id FK NULL, date_time, notes)
-```
-
-### Other
-
-```
-expense (id, amount_agorot, category, date_time, notes)
-
-refund (id, source_type [invoice/debt], source_id, amount_agorot, method [cash/electronic], account_id FK NULL, date_time, notes)
-
-history (id, table_name, record_id, action [edit/cancel/delete], old_values JSON, new_values JSON, date_time)
-
-user (id, username, password_hash)
-
-app_settings (key, value)
-  -- invoice_counter, backup_path, etc.
-```
-
-### Indexes
-- product(barcode), product(name), product(category_id)
-- invoice(date_time), invoice(customer_id), invoice(status)
-- debt(customer_id), debt(invoice_id)
-- debt_payment(customer_id), debt_payment(date_time)
-- account transactions: invoice_payment(account_id), debt_payment(account_id), purchase_payment(account_id), refund(account_id)
-- expense(date_time), expense(category)
+Database file: `%USERPROFILE%\.supermarket-pos\supermarket.db`
 
 ---
 
 ## UI Design System
+
+**Colors:** the current values are in `src/main/resources/css/light.css` and `dark.css` (these replace the table below: dark mode is neutral charcoal with a green sidebar, not navy).
+
+**Language:** the whole system is Arabic: all screen text, right-to-left layout, receipts and reports. Font: IBM Plex Sans Arabic, bundled in `src/main/resources/fonts` (OFL licence); this replaces Inter.
 
 ### Palette
 | Role       | Light Mode | Dark Mode  |

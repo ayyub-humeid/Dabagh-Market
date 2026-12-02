@@ -1,23 +1,17 @@
-/* Dark Theme */
-
+/* Dark theme: colors only. Component styles are in app.css. */
 .root {
-    -fx-bg: #1A1A2E;
-    -fx-surface: #222240;
-    -fx-primary: #40916C;
-    -fx-primary-hover: #52B788;
-    -fx-accent: #F4A261;
-    -fx-text: #E8E8E8;
-    -fx-text-muted: #9CA3AF;
-    -fx-border: #3A3A5C;
-    -fx-danger: #EF4444;
-    -fx-success: #22C55E;
-    -fx-sidebar-bg: #16162B;
-    -fx-nav-hover: #2A2A4A;
-    -fx-nav-active: #40916C;
-    -fx-nav-active-text: #FFFFFF;
-
-    -fx-font-family: "Segoe UI", "Inter", sans-serif;
-    -fx-font-size: 13px;
-    -fx-background-color: -fx-bg;
-    -fx-text-fill: -fx-text;
+    -app-bg: #181B19;
+    -app-surface: #222724;
+    -app-text: #E6EAE7;
+    -app-text-muted: #9AA59E;
+    -app-border: #363D39;
+    -app-primary: #357A5A;
+    -app-primary-hover: #3F8C69;
+    -app-accent: #F4A261;
+    -app-danger: #E05252;
+    -app-success: #4ADE80;
+    -app-hover: #2C332F;
+    -app-sidebar: #1B4332;
+    -app-sidebar-text: #D3E4DA;
+    -app-sidebar-hover: #255640;
 }

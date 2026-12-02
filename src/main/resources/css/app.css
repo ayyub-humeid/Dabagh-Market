@@ -1,0 +1,199 @@
+/* Shared styles. Colors (-app-*) come from light.css or dark.css. */
+.root {
+    -fx-font-family: "IBM Plex Sans Arabic Medium";
+    -fx-font-size: 15px;
+    /* Make the built-in controls follow the theme. */
+    -fx-base: -app-surface;
+    -fx-background: -app-bg;
+    -fx-control-inner-background: -app-surface;
+    -fx-accent: -app-primary;
+    -fx-focus-color: -app-primary;
+    -fx-faint-focus-color: transparent;
+    -fx-text-background-color: -app-text;
+}
+
+/* Sidebar: the active item is a pill that stays inside the sidebar. */
+.sidebar {
+    -fx-background-color: -app-sidebar;
+    -fx-padding: 16 12 12 12;
+    -fx-spacing: 2;
+}
+
+/* Bold text names the base family, because the Medium family has no bold of its own. */
+.sidebar-title, .page-title, .nav-item:selected {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+}
+
+.sidebar-title {
+    -fx-text-fill: white;
+    -fx-font-size: 21px;
+    -fx-padding: 0 12 14 12;
+}
+
+/* Icons take the color of the text they sit beside. */
+.icon {
+    -fx-fill: transparent;
+    -fx-stroke-width: 2;
+    -fx-stroke: -app-text;
+}
+
+.nav-item .icon {
+    -fx-stroke: -app-sidebar-text;
+}
+
+.nav-item:selected .icon {
+    -fx-stroke: -app-primary;
+}
+
+.empty-text .icon {
+    -fx-stroke: -app-text-muted;
+}
+
+.nav-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-text-fill: -app-sidebar-text;
+    -fx-alignment: CENTER_LEFT;
+    -fx-graphic-text-gap: 12;
+    -fx-padding: 7 14;
+    -fx-cursor: hand;
+}
+
+.nav-item:hover {
+    -fx-background-color: -app-sidebar-hover;
+}
+
+.nav-item:focus-visible {
+    -fx-border-color: -app-sidebar-text;
+    -fx-border-radius: 8;
+}
+
+.nav-item:selected {
+    -fx-background-color: -app-surface;
+    -fx-text-fill: -app-text;
+}
+
+/* Top bar and content */
+.main-area {
+    -fx-background-color: -app-bg;
+}
+
+.top-bar {
+    -fx-padding: 12 24;
+    -fx-spacing: 12;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent transparent -app-border transparent;
+}
+
+.page-title {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 22px;
+}
+
+.content-area {
+    -fx-padding: 24;
+}
+
+.empty-text {
+    -fx-text-fill: -app-text-muted;
+    -fx-font-size: 16px;
+    -fx-graphic-text-gap: 16;
+}
+
+/* Scroll bars and tooltips follow the theme too. */
+.scroll-bar, .scroll-bar .track {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: -app-border;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: -app-text-muted;
+}
+
+.tooltip {
+    -fx-background-color: -app-text;
+    -fx-text-fill: -app-bg;
+    -fx-font-size: 13px;
+}
+
+/* Buttons */
+.button {
+    -fx-background-color: -app-primary;
+    -fx-background-radius: 6;
+    -fx-text-fill: white;
+    -fx-padding: 8 18;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: -app-primary-hover;
+}
+
+.button:focus-visible {
+    -fx-border-color: -app-accent;
+    -fx-border-radius: 6;
+    -fx-border-width: 2;
+    -fx-border-insets: -2;
+}
+
+.button.secondary {
+    -fx-background-color: -app-surface, -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 6;
+    -fx-text-fill: -app-text;
+}
+
+.button.secondary:hover {
+    -fx-background-color: -app-hover;
+}
+
+.button.secondary:focus-visible {
+    -fx-border-color: -app-accent;
+}
+
+.button.danger {
+    -fx-background-color: -app-danger;
+}
+
+/* Inputs */
+.text-field, .combo-box, .date-picker > .text-field {
+    -fx-background-color: -app-surface;
+    -fx-background-radius: 6;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 6;
+}
+
+.text-field {
+    -fx-padding: 7 10;
+    -fx-text-fill: -app-text;
+}
+
+.text-field:focused, .combo-box:focused {
+    -fx-border-color: -app-primary;
+}
+
+/* Tables */
+.table-view {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+}
+
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: -app-hover;
+}
+
+.table-view .column-header {
+    -fx-size: 36px;
+}
+
+.table-row-cell {
+    -fx-cell-size: 36px;
+}

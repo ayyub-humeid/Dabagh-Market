@@ -2,43 +2,32 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
-<BorderPane fx:id="rootPane" xmlns:fx="http://javafx.com/fxml"
-            fx:controller="com.supermarket.controller.MainController"
-            styleClass="root-pane">
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.supermarket.controller.MainController">
 
-    <!-- Sidebar -->
+    <!-- In right-to-left layout, "left" appears on the right side. -->
     <left>
-        <VBox styleClass="sidebar" spacing="4" prefWidth="220">
-            <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
-
-            <Label text="Supermarket POS" styleClass="sidebar-title"/>
-            <Separator/>
-
-            <Button text="Dashboard" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Sales" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Products" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Customers" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Suppliers" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Purchases" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Accounts" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Expenses" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Reports" styleClass="nav-btn" maxWidth="Infinity"/>
-
-            <Region VBox.vgrow="ALWAYS"/>
-
-            <Separator/>
-            <Button text="Backup" styleClass="nav-btn" maxWidth="Infinity"/>
-            <Button text="Settings" styleClass="nav-btn" maxWidth="Infinity"/>
+        <VBox fx:id="sidebar" styleClass="sidebar" prefWidth="224" minWidth="224">
+            <Label text="السوبرماركت" styleClass="sidebar-title"/>
         </VBox>
     </left>
 
-    <!-- Main content -->
     <center>
-        <StackPane fx:id="contentArea" styleClass="content-area">
-            <Label text="Welcome" styleClass="placeholder-text"/>
-        </StackPane>
+        <BorderPane styleClass="main-area">
+            <top>
+                <HBox styleClass="top-bar">
+                    <Button fx:id="menuButton" onAction="#toggleSidebar" styleClass="secondary"
+                            accessibleText="إظهار أو إخفاء القائمة"/>
+                    <Label fx:id="pageTitle" styleClass="page-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="themeButton" onAction="#toggleTheme" styleClass="secondary"/>
+                </HBox>
+            </top>
+            <center>
+                <StackPane fx:id="contentArea" styleClass="content-area"/>
+            </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

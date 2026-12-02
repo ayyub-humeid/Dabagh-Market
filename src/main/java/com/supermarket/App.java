@@ -1,29 +1,44 @@
 package com.supermarket;
 
+import com.supermarket.controller.MainController;
+import com.supermarket.database.DatabaseManager;
+import com.supermarket.service.SettingsService;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.NodeOrientation;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 public class App extends Application {
 
-    private static Scene scene;
+    static {
+        // JavaFX's cached glyph drawing cuts off Arabic below the baseline (dots, tails of letters).
+        // Drawing text as outlines avoids it. This must be set before JavaFX starts.
+        System.setProperty("prism.fontSizeLimit", "1");
+    }
+
+    private DatabaseManager database;
+
+    @Override
+    public void init() throws Exception {
+        database = new DatabaseManager(DatabaseManager.defaultDatabaseFile());
+        database.initialize();
+    }
 
     @Override
     public void start(Stage stage) throws Exception {
-        Parent root = FXMLLoader.load(getClass().getResource("/fxml/MainView.fxml"));
-        scene = new Scene(root, 1200, 750);
-        scene.getStylesheets().add(getClass().getResource("/css/light.css").toExternalForm());
-        stage.setTitle("Supermarket POS");
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/MainView.fxml"));
+        Parent root = loader.load();
+        Scene scene = new Scene(root, 1200, 750);
+        scene.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+        loader.<MainController>getController().setUp(new SettingsService(database));
+
+        stage.setTitle("السوبرماركت");
         stage.setScene(scene);
         stage.setMinWidth(1000);
         stage.setMinHeight(600);
         stage.show();
-    }
-
-    public static Scene getScene() {
-        return scene;
     }
 
     public static void main(String[] args) {
