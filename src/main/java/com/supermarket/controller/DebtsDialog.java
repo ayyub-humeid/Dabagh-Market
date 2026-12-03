@@ -143,7 +143,14 @@ final class DebtsDialog {
             }
         }));
         balance.setMaxWidth(Double.MAX_VALUE);
-        HBox header = new HBox(12, balance, collect);
+        Button statement = new Button("كشف الحساب");
+        statement.getStyleClass().add("secondary");
+        statement.setOnAction(event -> {
+            StatementDialog.show(statement, service, customer);
+            // A payment may have been corrected there.
+            run(this::reload);
+        });
+        HBox header = new HBox(12, balance, statement, collect);
         header.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(balance, Priority.ALWAYS);
         VBox form = new VBox(12, header, entry, dates, table, new HBox(8, edit, delete));
