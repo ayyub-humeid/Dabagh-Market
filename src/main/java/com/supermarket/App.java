@@ -3,6 +3,7 @@ package com.supermarket;
 import com.supermarket.controller.MainController;
 import com.supermarket.database.DatabaseManager;
 import com.supermarket.service.CategoryService;
+import com.supermarket.service.InvoiceService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
 import com.supermarket.service.SettingsService;
@@ -36,7 +37,7 @@ public class App extends Application {
         Scene scene = new Scene(root, 1200, 750);
         scene.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         loader.<MainController>getController().setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
-                new SaleService(database));
+                new SaleService(database), new InvoiceService(database));
 
         stage.setTitle("السوبرماركت");
         stage.setScene(scene);

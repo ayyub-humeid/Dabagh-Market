@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.supermarket.controller.InvoicesController"
+      styleClass="module">
+
+    <FlowPane hgap="8" vgap="8" rowValignment="CENTER">
+        <Label text="من"/>
+        <DatePicker fx:id="fromDate" prefWidth="150" accessibleText="من تاريخ"/>
+        <Label text="إلى"/>
+        <DatePicker fx:id="toDate" prefWidth="150" accessibleText="إلى تاريخ"/>
+        <Button text="اليوم" onAction="#today" styleClass="secondary"/>
+        <Button text="كل التواريخ" onAction="#allDates" styleClass="secondary"/>
+        <TextField fx:id="customerField" promptText="الزبون: الاسم أو الهاتف" prefWidth="200"
+                   accessibleText="بحث عن الزبون"/>
+        <ComboBox fx:id="statusCombo" accessibleText="حالة الفاتورة"/>
+    </FlowPane>
+
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="120">
+        <columns>
+            <TableColumn fx:id="numberColumn" text="الرقم" prefWidth="70"/>
+            <TableColumn fx:id="dateColumn" text="التاريخ" prefWidth="160" minWidth="150"/>
+            <TableColumn fx:id="customerColumn" text="الزبون" prefWidth="160"/>
+            <TableColumn fx:id="totalColumn" text="الإجمالي" prefWidth="90"/>
+            <TableColumn fx:id="paidColumn" text="المدفوع" prefWidth="90"/>
+            <TableColumn fx:id="debtColumn" text="الدين" prefWidth="90"/>
+            <TableColumn fx:id="statusColumn" text="الحالة" prefWidth="80"/>
+        </columns>
+    </TableView>
+
+    <Label fx:id="summaryLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"/>
+
+    <ListView fx:id="details" prefHeight="170" minHeight="110" accessibleText="تفاصيل الفاتورة">
+        <placeholder><Label text="اختر فاتورة لعرض تفاصيلها" styleClass="empty-text"/></placeholder>
+    </ListView>
+
+</VBox>

@@ -1,0 +1,234 @@
+package com.supermarket.controller;
+
+import com.supermarket.model.Account;
+import com.supermarket.model.Invoice;
+import com.supermarket.model.InvoiceLine;
+import com.supermarket.model.InvoicePayment;
+import com.supermarket.model.PaymentMethod;
+import com.supermarket.model.PaymentStatus;
+import com.supermarket.model.RecordStatus;
+import com.supermarket.service.BusinessException;
+import com.supermarket.service.InvoiceService;
+import com.supermarket.util.DbValues;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.util.StringConverter;
+
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.function.Function;
+
+public class InvoicesController {
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    @FXML
+    private DatePicker fromDate;
+    @FXML
+    private DatePicker toDate;
+    @FXML
+    private TextField customerField;
+    @FXML
+    private ComboBox<String> statusCombo;
+    @FXML
+    private TableView<InvoiceService.Row> table;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> numberColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> dateColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> customerColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> totalColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> paidColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> debtColumn;
+    @FXML
+    private TableColumn<InvoiceService.Row, String> statusColumn;
+    @FXML
+    private Label summaryLabel;
+    @FXML
+    private ListView<String> details;
+
+    private final ObservableList<InvoiceService.Row> invoices = FXCollections.observableArrayList();
+    private final FilteredList<InvoiceService.Row> visible = new FilteredList<>(invoices);
+    private InvoiceService service;
+    // Changing both dates from a button should load once, not twice.
+    private boolean settingDates;
+
+    @FXML
+    private void initialize() {
+        column(numberColumn, row -> String.valueOf(row.invoice().invoiceNumber()));
+        column(dateColumn, row -> row.invoice().dateTime().format(MINUTE));
+        column(customerColumn, row -> row.customer() == null ? "—" : row.customer().name());
+        column(totalColumn, row -> DbValues.formatPrice(row.invoice().total()));
+        column(paidColumn, row -> DbValues.formatPrice(row.invoice().paid()));
+        column(debtColumn, row -> DbValues.formatPrice(row.invoice().remaining()));
+        column(statusColumn, row -> statusName(row.invoice().status()));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setItems(visible);
+        table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
+        table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> showDetails(row));
+
+        statusCombo.getItems().add("كل الحالات");
+        for (RecordStatus status : RecordStatus.values()) {
+            statusCombo.getItems().add(statusName(status));
+        }
+        statusCombo.getSelectionModel().selectFirst();
+        statusCombo.getSelectionModel().selectedIndexProperty().addListener((property, previous, index) -> load());
+
+        StringConverter<LocalDate> converter = new StringConverter<>() {
+            @Override
+            public String toString(LocalDate date) {
+                return date == null ? "" : date.format(DAY);
+            }
+
+            @Override
+            public LocalDate fromString(String text) {
+                try {
+                    return text == null || text.isBlank() ? null : LocalDate.parse(text.strip(), DAY);
+                } catch (DateTimeParseException e) {
+                    return null;
+                }
+            }
+        };
+        for (DatePicker picker : new DatePicker[]{fromDate, toDate}) {
+            picker.setConverter(converter);
+            picker.setPromptText("كل التواريخ");
+            picker.valueProperty().addListener((property, previous, date) -> {
+                if (!settingDates) {
+                    load();
+                }
+            });
+        }
+
+        customerField.textProperty().addListener((property, previous, text) -> filterCustomer(text));
+    }
+
+    void setUp(InvoiceService service) {
+        this.service = service;
+        today();
+    }
+
+    @FXML
+    private void today() {
+        showRange(LocalDate.now(), LocalDate.now());
+    }
+
+    @FXML
+    private void allDates() {
+        showRange(null, null);
+    }
+
+    private void showRange(LocalDate from, LocalDate to) {
+        settingDates = true;
+        fromDate.setValue(from);
+        toDate.setValue(to);
+        settingDates = false;
+        load();
+    }
+
+    private void load() {
+        if (service == null) {
+            return;
+        }
+        int status = statusCombo.getSelectionModel().getSelectedIndex();
+        try {
+            table.getSelectionModel().clearSelection();
+            invoices.setAll(service.search(fromDate.getValue(), toDate.getValue(),
+                    status <= 0 ? null : RecordStatus.values()[status - 1]));
+            showSummary();
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+    }
+
+    private void filterCustomer(String text) {
+        String wanted = text.strip().toLowerCase();
+        table.getSelectionModel().clearSelection();
+        visible.setPredicate(row -> wanted.isEmpty() || row.customer() != null
+                && (row.customer().name().toLowerCase().contains(wanted)
+                || row.customer().phone() != null && row.customer().phone().contains(wanted)));
+        showSummary();
+    }
+
+    /** Cancelled and deleted invoices are listed but never counted. */
+    private void showSummary() {
+        var counted = visible.stream().map(InvoiceService.Row::invoice)
+                .filter(invoice -> invoice.status() == RecordStatus.ACTIVE).toList();
+        summaryLabel.setText("الفواتير الفعّالة: " + counted.size()
+                + "    المبيعات: " + sum(counted.stream().map(Invoice::total).toList())
+                + "    المدفوع وقت البيع: " + sum(counted.stream().map(Invoice::paid).toList())
+                + "    الدين: " + sum(counted.stream().map(Invoice::remaining).toList()) + " شيكل");
+    }
+
+    private void showDetails(InvoiceService.Row row) {
+        details.getItems().clear();
+        if (row == null) {
+            return;
+        }
+        try {
+            InvoiceService.Details found = service.details(row.invoice().id());
+            for (InvoiceLine line : found.invoice().lines()) {
+                details.getItems().add(line.productName() + "    "
+                        + line.quantity().stripTrailingZeros().toPlainString()
+                        + (line.unit().isBlank() ? "" : " " + line.unit())
+                        + " × " + DbValues.formatPrice(line.unitPrice())
+                        + " = " + DbValues.formatPrice(line.lineTotal()));
+            }
+            for (InvoicePayment payment : found.invoice().payments()) {
+                String text = payment.method() == PaymentMethod.CASH ? "دفعة نقدية: " : "دفعة إلكترونية: ";
+                text += DbValues.formatPrice(payment.amount());
+                Account account = found.accounts().get(payment.accountId());
+                if (account != null) {
+                    text += "    الحساب: " + account.owner() + " - " + account.name();
+                }
+                if (payment.status() == PaymentStatus.CORRECTED) {
+                    text += "    (مصححة)";
+                }
+                details.getItems().add(text);
+            }
+        } catch (BusinessException e) {
+            Dialogs.error(table, e.getMessage());
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+    }
+
+    private void databaseError(SQLException e) {
+        e.printStackTrace();
+        summaryLabel.setText("تعذر الوصول إلى قاعدة البيانات.");
+    }
+
+    private static String sum(java.util.List<BigDecimal> amounts) {
+        return DbValues.formatPrice(amounts.stream().reduce(new BigDecimal("0.00"), BigDecimal::add));
+    }
+
+    private static String statusName(RecordStatus status) {
+        return switch (status) {
+            case ACTIVE -> "فعّالة";
+            case CANCELLED -> "ملغاة";
+            case DELETED -> "محذوفة";
+        };
+    }
+
+    private static void column(TableColumn<InvoiceService.Row, String> column,
+                               Function<InvoiceService.Row, String> text) {
+        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
+    }
+}

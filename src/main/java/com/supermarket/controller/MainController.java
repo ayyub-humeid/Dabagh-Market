@@ -1,6 +1,7 @@
 package com.supermarket.controller;
 
 import com.supermarket.service.CategoryService;
+import com.supermarket.service.InvoiceService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
 import com.supermarket.service.SettingsService;
@@ -44,6 +45,7 @@ public class MainController {
     private CategoryService categories;
     private ProductService products;
     private SaleService saleService;
+    private InvoiceService invoices;
     private Theme theme;
     // Kept while the app runs, so an unfinished invoice survives a visit to another section.
     private Parent salesView;
@@ -78,11 +80,12 @@ public class MainController {
 
     /** Call once, after the view is placed in a scene. */
     public void setUp(SettingsService settings, CategoryService categories, ProductService products,
-                      SaleService saleService) throws SQLException {
+                      SaleService saleService, InvoiceService invoices) throws SQLException {
         this.settings = settings;
         this.categories = categories;
         this.products = products;
         this.saleService = saleService;
+        this.invoices = invoices;
         applyTheme(settings.loadTheme());
     }
 
@@ -118,6 +121,10 @@ public class MainController {
             showSales();
             return;
         }
+        if (section == Section.INVOICES) {
+            showInvoices();
+            return;
+        }
         if (section == Section.PRODUCTS) {
             showProducts();
             return;
@@ -145,6 +152,17 @@ public class MainController {
         }
         contentArea.getChildren().setAll(salesView);
         sales.focusScan();
+    }
+
+    private void showInvoices() {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/InvoicesView.fxml"));
+        try {
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        loader.<InvoicesController>getController().setUp(invoices);
     }
 
     private void showCategories() {

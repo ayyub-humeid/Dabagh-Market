@@ -4,6 +4,7 @@ package com.supermarket.controller;
 enum Section {
     DASHBOARD("الرئيسية", Icons.HOME),
     SALES("المبيعات", Icons.SALES),
+    INVOICES("الفواتير", Icons.INVOICES),
     CUSTOMERS("الزبائن والديون", Icons.CUSTOMERS),
     PRODUCTS("المنتجات", Icons.PRODUCTS),
     CATEGORIES("التصنيفات", Icons.CATEGORIES),

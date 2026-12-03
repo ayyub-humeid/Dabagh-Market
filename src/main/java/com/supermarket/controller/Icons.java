@@ -26,6 +26,7 @@ final class Icons {
     static final String BACKUP = "M4 6 C4 2 20 2 20 6 C20 10 4 10 4 6 V18 C4 22 20 22 20 18 V6 M4 12 C4 16 20 16 20 12";
     static final String SETTINGS = "M4 7 H13 M19 7 H20 M13 7 A3 3 0 1 0 19 7 A3 3 0 1 0 13 7 "
             + "M4 17 H5 M11 17 H20 M5 17 A3 3 0 1 0 11 17 A3 3 0 1 0 5 17";
+    static final String INVOICES = "M9 6 H20 M9 12 H20 M9 18 H20 M4 6 H4.1 M4 12 H4.1 M4 18 H4.1";
     static final String PLUS = "M12 5 V19 M5 12 H19";
     static final String MINUS = "M5 12 H19";
     static final String CLOSE = "M6 6 L18 18 M18 6 L6 18";

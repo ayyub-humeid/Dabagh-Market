@@ -56,7 +56,7 @@
     -fx-text-fill: -app-sidebar-text;
     -fx-alignment: CENTER_LEFT;
     -fx-graphic-text-gap: 12;
-    -fx-padding: 7 14;
+    -fx-padding: 5 14;
     -fx-cursor: hand;
 }
 
