@@ -29,6 +29,10 @@ public class DatabaseManager {
         return Path.of(System.getProperty("user.home"), ".supermarket-pos", "supermarket.db");
     }
 
+    public Path databaseFile() {
+        return databaseFile;
+    }
+
     public Connection getConnection() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
         config.enforceForeignKeys(true);

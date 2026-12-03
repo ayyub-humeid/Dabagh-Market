@@ -4,6 +4,7 @@ import com.supermarket.controller.LoginView;
 import com.supermarket.controller.MainController;
 import com.supermarket.database.DatabaseManager;
 import com.supermarket.service.AccountService;
+import com.supermarket.service.BackupService;
 import com.supermarket.service.ExpenseService;
 import com.supermarket.service.PurchaseService;
 import com.supermarket.service.ReportService;
@@ -66,7 +67,8 @@ public class App extends Application {
             scene.setRoot(root);
             MainController main = loader.getController();
             main.setUpMoney(new AccountService(database), new SupplierService(database),
-                    new PurchaseService(database), new ExpenseService(database), new ReportService(database));
+                    new PurchaseService(database), new ExpenseService(database), new ReportService(database),
+                    new BackupService(database));
             main.setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
                     new SaleService(database), new InvoiceService(database), new CustomerService(database),
                     new DebtService(database));
