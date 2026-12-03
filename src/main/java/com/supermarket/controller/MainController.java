@@ -2,6 +2,7 @@ package com.supermarket.controller;
 
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.ProductService;
+import com.supermarket.service.SaleService;
 import com.supermarket.service.SettingsService;
 import com.supermarket.util.Theme;
 import javafx.fxml.FXML;
@@ -42,6 +43,7 @@ public class MainController {
     private SettingsService settings;
     private CategoryService categories;
     private ProductService products;
+    private SaleService saleService;
     private Theme theme;
     // Kept while the app runs, so an unfinished invoice survives a visit to another section.
     private Parent salesView;
@@ -75,10 +77,12 @@ public class MainController {
     }
 
     /** Call once, after the view is placed in a scene. */
-    public void setUp(SettingsService settings, CategoryService categories, ProductService products) throws SQLException {
+    public void setUp(SettingsService settings, CategoryService categories, ProductService products,
+                      SaleService saleService) throws SQLException {
         this.settings = settings;
         this.categories = categories;
         this.products = products;
+        this.saleService = saleService;
         applyTheme(settings.loadTheme());
     }
 
@@ -137,7 +141,7 @@ public class MainController {
                 throw new UncheckedIOException(e);
             }
             sales = loader.getController();
-            sales.setUp(products);
+            sales.setUp(products, saleService);
         }
         contentArea.getChildren().setAll(salesView);
         sales.focusScan();

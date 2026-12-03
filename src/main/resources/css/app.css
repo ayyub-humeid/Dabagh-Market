@@ -359,3 +359,17 @@
     -fx-font-size: 18px;
     -fx-padding: 14;
 }
+
+.methods > .toggle-button {
+    -fx-background-color: -app-hover;
+    -fx-background-radius: 0;
+    -fx-text-fill: -app-text;
+    -fx-padding: 7 2;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+}
+
+.methods > .toggle-button:selected {
+    -fx-background-color: -app-primary;
+    -fx-text-fill: white;
+}

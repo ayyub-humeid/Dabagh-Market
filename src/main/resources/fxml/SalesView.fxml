@@ -29,14 +29,35 @@
     <right>
         <VBox styleClass="sale-summary" prefWidth="224" minWidth="224">
             <BorderPane.margin><Insets left="16"/></BorderPane.margin>
-            <Label text="الإجمالي" styleClass="summary-caption"/>
+            <Label text="الإجمالي (شيكل)" styleClass="summary-caption"/>
             <Label fx:id="totalLabel" styleClass="summary-total"/>
-            <Label text="شيكل" styleClass="summary-caption"/>
             <Separator/>
             <Label fx:id="countLabel" styleClass="summary-caption"/>
             <Region VBox.vgrow="ALWAYS"/>
-            <Label text="Enter إضافة المنتج&#10;F2 العودة إلى البحث&#10;Esc مسح البحث" styleClass="summary-keys"/>
-            <Button text="الدفع (المرحلة التالية)" disable="true" maxWidth="Infinity" styleClass="pay-button"/>
+            <HBox styleClass="methods">
+                <ToggleButton fx:id="cashButton" text="نقدي" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                              focusTraversable="false">
+                    <toggleGroup><ToggleGroup fx:id="method"/></toggleGroup>
+                </ToggleButton>
+                <ToggleButton fx:id="electronicButton" text="إلكتروني" toggleGroup="$method" maxWidth="Infinity"
+                              HBox.hgrow="ALWAYS" focusTraversable="false"/>
+                <ToggleButton fx:id="mixedButton" text="مختلط" toggleGroup="$method" maxWidth="Infinity"
+                              HBox.hgrow="ALWAYS" focusTraversable="false"/>
+            </HBox>
+            <HBox fx:id="accountRow" spacing="6">
+                <ComboBox fx:id="accountCombo" promptText="اختر الحساب" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                          accessibleText="الحساب"/>
+                <Button fx:id="addAccountButton" onAction="#addAccount" styleClass="secondary, icon-button"
+                        accessibleText="حساب جديد" focusTraversable="false">
+                    <tooltip><Tooltip text="حساب جديد"/></tooltip>
+                </Button>
+            </HBox>
+            <VBox fx:id="mixedBox" spacing="4">
+                <TextField fx:id="cashField" promptText="المبلغ النقدي" accessibleText="المبلغ النقدي"/>
+                <Label fx:id="restLabel" styleClass="summary-caption"/>
+            </VBox>
+            <Button fx:id="saveButton" text="حفظ الفاتورة (F9)" onAction="#save" maxWidth="Infinity"
+                    styleClass="pay-button" focusTraversable="false"/>
             <Button fx:id="clearButton" text="تفريغ الفاتورة" onAction="#clearInvoice" maxWidth="Infinity"
                     styleClass="secondary" focusTraversable="false"/>
         </VBox>

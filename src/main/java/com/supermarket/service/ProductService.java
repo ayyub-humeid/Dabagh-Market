@@ -71,10 +71,18 @@ public class ProductService {
     }
 
     public void delete(long id) throws SQLException {
-        database.inTransaction(c -> {
-            products.delete(c, id);
-            return null;
-        });
+        try {
+            database.inTransaction(c -> {
+                products.delete(c, id);
+                return null;
+            });
+        } catch (SQLException e) {
+            // Invoice lines point at their product, so a sold product must stay.
+            if (String.valueOf(e.getMessage()).contains("FOREIGN KEY")) {
+                throw new BusinessException("لا يمكن حذف منتج له فواتير.");
+            }
+            throw e;
+        }
     }
 
     private void validate(Connection c, String barcode, String name, BigDecimal purchasePrice,
