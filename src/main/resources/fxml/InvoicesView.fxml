@@ -35,6 +35,7 @@
     <Label fx:id="summaryLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"/>
 
     <HBox styleClass="toolbar">
+        <Button fx:id="printButton" text="طباعة الإيصال" onAction="#printSelected" disable="true"/>
         <Button fx:id="editButton" text="تعديل الفاتورة" onAction="#editSelected" styleClass="secondary"
                 disable="true"/>
         <Button fx:id="cancelButton" text="إلغاء الفاتورة" onAction="#cancelSelected" styleClass="secondary"

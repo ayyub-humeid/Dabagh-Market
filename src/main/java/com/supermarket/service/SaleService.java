@@ -50,6 +50,10 @@ public class SaleService {
     public record Editable(Invoice invoice, Customer customer, BigDecimal held) {
     }
 
+    /** What a printed receipt shows. The customer is null for a walk-in. */
+    public record Receipt(Invoice invoice, Customer customer) {
+    }
+
     private final CustomerService customerService;
 
     public SaleService(DatabaseManager database) {
@@ -124,6 +128,16 @@ public class SaleService {
             }
             return number;
         });
+    }
+
+    public Receipt receipt(long invoiceNumber) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            Invoice invoice = invoices.findByNumber(c, invoiceNumber)
+                    .orElseThrow(() -> new BusinessException("الفاتورة غير موجودة."));
+            Customer customer = invoice.customerId() == null ? null
+                    : customers.findById(c, invoice.customerId()).orElse(null);
+            return new Receipt(invoice, customer);
+        }
     }
 
     public Editable openForEdit(long invoiceId) throws SQLException {

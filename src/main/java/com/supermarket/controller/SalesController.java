@@ -121,6 +121,9 @@ public class SalesController {
     private Label heldLabel;
     @FXML
     private Button transferButton;
+    @FXML
+    private Button printButton;
+    private long lastSaved;
     // Earlier electronic payments moved to another account: payment id to account id.
     private final Map<Long, Long> newAccounts = new HashMap<>();
 
@@ -547,11 +550,26 @@ public class SalesController {
                     debtor == null ? null : debtor.id());
             reset();
             refreshQuickProducts();
+            lastSaved = number;
+            printButton.setText("طباعة إيصال الفاتورة " + number);
+            visible(printButton, true);
             String done = "تم حفظ الفاتورة رقم " + number + " بمبلغ " + DbValues.formatPrice(total) + " شيكل";
             if (debtor != null) {
                 done += "، دين على " + debtor.name() + ": " + money(debt);
             }
             showMessage(done, false);
+        } catch (BusinessException e) {
+            showMessage(e.getMessage(), true);
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+        focusScan();
+    }
+
+    @FXML
+    private void printLast() {
+        try {
+            ReceiptPrinter.print(root, saleService.receipt(lastSaved));
         } catch (BusinessException e) {
             showMessage(e.getMessage(), true);
         } catch (SQLException e) {

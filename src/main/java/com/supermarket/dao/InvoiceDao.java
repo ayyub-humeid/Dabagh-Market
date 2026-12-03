@@ -60,6 +60,12 @@ public class InvoiceDao {
     }
 
     /** Includes lines and payments. */
+    public Optional<Invoice> findByNumber(Connection c, long number) throws SQLException {
+        Optional<Long> id = Sql.one(c, "SELECT id FROM invoice WHERE invoice_number = ?", row -> row.getLong("id"),
+                number);
+        return id.isEmpty() ? Optional.empty() : findById(c, id.get());
+    }
+
     public Optional<Invoice> findById(Connection c, long id) throws SQLException {
         Optional<Invoice> header = Sql.one(c, "SELECT * FROM invoice WHERE id = ?", InvoiceDao::map, id);
         if (header.isEmpty()) {

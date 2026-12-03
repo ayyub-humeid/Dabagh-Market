@@ -71,6 +71,8 @@ public class InvoicesController {
     @FXML
     private ListView<String> details;
     @FXML
+    private Button printButton;
+    @FXML
     private Button editButton;
     @FXML
     private Button cancelButton;
@@ -112,6 +114,7 @@ public class InvoicesController {
         table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
         table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> {
             boolean closed = row == null || row.invoice().status() != RecordStatus.ACTIVE;
+            printButton.setDisable(closed);
             editButton.setDisable(closed);
             cancelButton.setDisable(closed);
             deleteButton.setDisable(closed);
@@ -200,6 +203,21 @@ public class InvoicesController {
         InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
         if (row != null) {
             onEdit.accept(row.invoice().id());
+        }
+    }
+
+    @FXML
+    private void printSelected() {
+        InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
+        if (row == null) {
+            return;
+        }
+        try {
+            ReceiptPrinter.print(table, saleService.receipt(row.invoice().invoiceNumber()));
+        } catch (BusinessException e) {
+            Dialogs.error(table, e.getMessage());
+        } catch (SQLException e) {
+            databaseError(e);
         }
     }
 
