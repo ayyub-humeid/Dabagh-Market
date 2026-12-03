@@ -13,7 +13,9 @@ import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleDraft;
 import com.supermarket.service.SaleService;
 import com.supermarket.util.DbValues;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.util.Duration;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
@@ -52,6 +54,9 @@ public class SalesController {
 
     private static final int MAX_SUGGESTIONS = 8;
     private static final int QUICK_PRODUCTS = 12;
+    // Shorter codes could be the start of a longer one, so they still need Enter.
+    private static final int MIN_AUTO_BARCODE = 6;
+    private final PauseTransition barcodePause = new PauseTransition(Duration.millis(300));
     private static final double CARD_WIDTH = 103;
     // Below this the invoice lines would be squeezed, so the product cards step aside.
     private static final double MIN_WIDTH_WITH_CARDS = 890;
@@ -182,7 +187,16 @@ public class SalesController {
             }
         });
 
-        scanField.textProperty().addListener((property, previous, text) -> suggest(text));
+        scanField.textProperty().addListener((property, previous, text) -> {
+            suggest(text);
+            // Restarted on every character, so only a finished barcode is looked up.
+            barcodePause.stop();
+            String code = normalizeDigits(text);
+            if (code.length() >= MIN_AUTO_BARCODE && code.chars().allMatch(Character::isDigit)) {
+                barcodePause.playFromStart();
+            }
+        });
+        barcodePause.setOnFinished(event -> addByBarcode());
         scanField.addEventFilter(KeyEvent.KEY_PRESSED, this::onScanKey);
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.F9) {
@@ -663,6 +677,15 @@ public class SalesController {
                 suggestions.getSelectionModel().selectFirst();
             }
             suggestions.setVisible(true);
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+    }
+
+    /** A complete barcode adds its product without Enter. Anything else waits for the cashier. */
+    private void addByBarcode() {
+        try {
+            products.findByBarcode(normalizeDigits(scanField.getText())).ifPresent(this::addProduct);
         } catch (SQLException e) {
             databaseError(e);
         }
