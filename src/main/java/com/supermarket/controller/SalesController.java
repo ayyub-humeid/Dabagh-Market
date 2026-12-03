@@ -164,7 +164,9 @@ public class SalesController {
             protected void updateItem(List<Product> pair, boolean empty) {
                 super.updateItem(pair, empty);
                 setGraphic(empty || pair == null ? null
-                        : new HBox(6, pair.stream().map(SalesController.this::card).toArray(Button[]::new)));
+                        : new HBox(6, pair.stream()
+                        .map(product -> card(product, () -> addProduct(product)))
+                        .toArray(Button[]::new)));
             }
         });
         quickPanel.managedProperty().bind(quickPanel.visibleProperty());
@@ -268,7 +270,7 @@ public class SalesController {
         }
     }
 
-    private Button card(Product product) {
+    static Button card(Product product, Runnable onClick) {
         Label name = new Label(product.name());
         name.getStyleClass().add("card-name");
         name.setWrapText(true);
@@ -284,7 +286,7 @@ public class SalesController {
         card.setMaxSize(CARD_WIDTH, 70);
         card.setAccessibleText(product.name());
         card.setFocusTraversable(false);
-        card.setOnAction(event -> addProduct(product));
+        card.setOnAction(event -> onClick.run());
         return card;
     }
 
@@ -730,7 +732,7 @@ public class SalesController {
         }
     }
 
-    private void addProduct(Product product) {
+    void addProduct(Product product) {
         attempt(() -> {
             InvoiceLine line = draft.add(product);
             Row row = rowsByProduct.computeIfAbsent(line.productId(), this::createRow);

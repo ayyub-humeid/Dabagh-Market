@@ -1,5 +1,6 @@
 package com.supermarket;
 
+import com.supermarket.controller.LoginView;
 import com.supermarket.controller.MainController;
 import com.supermarket.database.DatabaseManager;
 import com.supermarket.service.AccountService;
@@ -11,6 +12,7 @@ import com.supermarket.service.CategoryService;
 import com.supermarket.service.CustomerService;
 import com.supermarket.service.DebtService;
 import com.supermarket.service.InvoiceService;
+import com.supermarket.service.LoginService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
 import com.supermarket.service.SettingsService;
@@ -20,6 +22,10 @@ import javafx.geometry.NodeOrientation;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.sql.SQLException;
 
 public class App extends Application {
 
@@ -39,22 +45,36 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/MainView.fxml"));
-        Parent root = loader.load();
-        Scene scene = new Scene(root, 1200, 750);
-        scene.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
-        loader.<MainController>getController().setUpMoney(new AccountService(database),
-                new SupplierService(database), new PurchaseService(database), new ExpenseService(database),
-                new ReportService(database));
-        loader.<MainController>getController().setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
-                new SaleService(database), new InvoiceService(database),
-                new CustomerService(database), new DebtService(database));
+        // Nothing of the system is built until the owner has signed in.
+        Scene[] scene = new Scene[1];
+        LoginView login = new LoginView(new LoginService(database), () -> openMain(scene[0]));
+        scene[0] = new Scene(login.node(), 1200, 750);
+        scene[0].setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+        new SettingsService(database).loadTheme().applyTo(scene[0].getStylesheets());
 
         stage.setTitle("السوبرماركت");
-        stage.setScene(scene);
+        stage.setScene(scene[0]);
         stage.setMinWidth(1000);
         stage.setMinHeight(600);
         stage.show();
+    }
+
+    private void openMain(Scene scene) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/MainView.fxml"));
+            Parent root = loader.load();
+            scene.setRoot(root);
+            MainController main = loader.getController();
+            main.setUpMoney(new AccountService(database), new SupplierService(database),
+                    new PurchaseService(database), new ExpenseService(database), new ReportService(database));
+            main.setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
+                    new SaleService(database), new InvoiceService(database), new CustomerService(database),
+                    new DebtService(database));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static void main(String[] args) {

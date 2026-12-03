@@ -461,6 +461,20 @@
     -fx-text-fill: -app-text;
 }
 
+/* Login */
+.login-box {
+    -fx-padding: 28;
+    -fx-background-color: -app-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+}
+
+.recovery-code {
+    -fx-font-size: 22px;
+    -fx-alignment: CENTER;
+}
+
 /* Totals under a list */
 .stats {
     -fx-font-family: "IBM Plex Sans Arabic";
