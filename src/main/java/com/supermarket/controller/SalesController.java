@@ -540,6 +540,21 @@ public class SalesController {
         refreshTotals();
     }
 
+    /** Accounts may have been added or renamed on their own page since this screen was built. */
+    void refreshAccounts() {
+        Account chosen = accountCombo.getValue();
+        try {
+            accountCombo.getItems().setAll(saleService.accounts());
+        } catch (SQLException e) {
+            databaseError(e);
+            return;
+        }
+        if (chosen != null) {
+            accountCombo.getItems().stream().filter(a -> a.id() == chosen.id()).findFirst()
+                    .ifPresent(accountCombo.getSelectionModel()::select);
+        }
+    }
+
     void focusScan() {
         Platform.runLater(() -> {
             scanField.requestFocus();

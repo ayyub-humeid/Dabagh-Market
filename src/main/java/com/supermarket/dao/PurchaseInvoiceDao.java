@@ -6,6 +6,7 @@ import com.supermarket.model.PurchaseLine;
 import com.supermarket.model.PurchasePayment;
 import com.supermarket.util.DbValues;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,6 +46,11 @@ public class PurchaseInvoiceDao {
                 VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 p.purchaseInvoiceId(), DbValues.toAgorot(p.amount()), p.method().dbValue(), p.accountId(),
                 p.dateTime(), p.reference(), p.notes());
+    }
+
+    public void setPaid(Connection c, long id, BigDecimal paid, BigDecimal remaining) throws SQLException {
+        Sql.executeOne(c, "UPDATE purchase_invoice SET paid_agorot = ?, remaining_agorot = ? WHERE id = ?",
+                DbValues.toAgorot(paid), DbValues.toAgorot(remaining), id);
     }
 
     /** Includes lines and payments. */

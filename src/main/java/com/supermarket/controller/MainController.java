@@ -1,6 +1,10 @@
 package com.supermarket.controller;
 
+import com.supermarket.service.AccountService;
 import com.supermarket.service.BusinessException;
+import com.supermarket.service.ExpenseService;
+import com.supermarket.service.PurchaseService;
+import com.supermarket.service.SupplierService;
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.CustomerService;
 import com.supermarket.service.DebtService;
@@ -51,6 +55,10 @@ public class MainController {
     private InvoiceService invoices;
     private CustomerService customers;
     private DebtService debts;
+    private AccountService accounts;
+    private SupplierService suppliers;
+    private PurchaseService purchases;
+    private ExpenseService expenses;
     private Theme theme;
     // Kept while the app runs, so an unfinished invoice survives a visit to another section.
     private Parent salesView;
@@ -95,6 +103,15 @@ public class MainController {
         this.customers = customers;
         this.debts = debts;
         applyTheme(settings.loadTheme());
+    }
+
+    /** The services behind purchases, suppliers, accounts and expenses. */
+    public void setUpMoney(AccountService accounts, SupplierService suppliers, PurchaseService purchases,
+                           ExpenseService expenses) {
+        this.accounts = accounts;
+        this.suppliers = suppliers;
+        this.purchases = purchases;
+        this.expenses = expenses;
     }
 
     @FXML
@@ -145,6 +162,17 @@ public class MainController {
             showCategories();
             return;
         }
+        Parent view = switch (section) {
+            case PURCHASES -> new PurchasesView(purchases, suppliers, products, accounts).node();
+            case SUPPLIERS -> new SuppliersView(suppliers).node();
+            case ACCOUNTS -> new AccountsView(accounts).node();
+            case EXPENSES -> new ExpensesView(expenses).node();
+            default -> null;
+        };
+        if (view != null) {
+            contentArea.getChildren().setAll(view);
+            return;
+        }
         Label placeholder = new Label("قسم " + section.title + " قيد الإعداد", Icons.of(section.icon));
         placeholder.setContentDisplay(ContentDisplay.TOP);
         placeholder.getStyleClass().add("empty-text");
@@ -163,6 +191,7 @@ public class MainController {
             sales.setUp(products, saleService);
         }
         contentArea.getChildren().setAll(salesView);
+        sales.refreshAccounts();
         sales.focusScan();
     }
 
