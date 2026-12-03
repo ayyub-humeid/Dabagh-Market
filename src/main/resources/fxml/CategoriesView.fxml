@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.supermarket.controller.CategoriesController"
+      styleClass="module" maxWidth="720">
+
+    <HBox styleClass="toolbar">
+        <TextField fx:id="nameField" promptText="اسم التصنيف" accessibleText="اسم التصنيف"
+                   onAction="#save" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="saveButton" onAction="#save"/>
+        <Button fx:id="cancelButton" text="إلغاء" onAction="#cancelEdit" styleClass="secondary"/>
+    </HBox>
+
+    <TextField fx:id="searchField" promptText="بحث في التصنيفات" accessibleText="بحث في التصنيفات"/>
+
+    <TableView fx:id="table" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="nameColumn" text="التصنيف"/>
+        </columns>
+    </TableView>
+
+    <HBox styleClass="toolbar">
+        <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
+        <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
+    </HBox>
+
+</VBox>

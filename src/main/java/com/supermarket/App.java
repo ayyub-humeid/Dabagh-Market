@@ -2,6 +2,8 @@ package com.supermarket;
 
 import com.supermarket.controller.MainController;
 import com.supermarket.database.DatabaseManager;
+import com.supermarket.service.CategoryService;
+import com.supermarket.service.ProductService;
 import com.supermarket.service.SettingsService;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -32,7 +34,7 @@ public class App extends Application {
         Parent root = loader.load();
         Scene scene = new Scene(root, 1200, 750);
         scene.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
-        loader.<MainController>getController().setUp(new SettingsService(database));
+        loader.<MainController>getController().setUp(new SettingsService(database), new CategoryService(database), new ProductService(database));
 
         stage.setTitle("السوبرماركت");
         stage.setScene(scene);

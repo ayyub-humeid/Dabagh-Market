@@ -197,3 +197,54 @@
 .table-row-cell {
     -fx-cell-size: 36px;
 }
+
+/* Module screens */
+.module {
+    -fx-spacing: 12;
+}
+
+.toolbar {
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: -app-primary;
+}
+
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: white;
+}
+
+.dialog-pane {
+    -fx-background-color: -app-surface;
+}
+
+/* Forms */
+.form-box {
+    -fx-padding: 12;
+    -fx-background-color: -app-hover;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 6;
+}
+
+.form-box .label-bold {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-text-fill: -app-text;
+}
+
+.titled-pane > .title {
+    -fx-padding: 8 12;
+    -fx-background-color: -app-hover;
+    -fx-border-color: -app-border;
+}
+
+.titled-pane:expanded > .content {
+    -fx-border-color: -app-border;
+}
+
+.table-view .table-cell {
+    -fx-alignment: CENTER;
+}

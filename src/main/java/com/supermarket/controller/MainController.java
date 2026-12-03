@@ -1,12 +1,15 @@
 package com.supermarket.controller;
 
+import com.supermarket.service.CategoryService;
+import com.supermarket.service.ProductService;
 import com.supermarket.service.SettingsService;
 import com.supermarket.util.Theme;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.Parent;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.Priority;
@@ -14,6 +17,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.sql.SQLException;
 
 public class MainController {
@@ -35,6 +40,8 @@ public class MainController {
 
     private final ToggleGroup navigation = new ToggleGroup();
     private SettingsService settings;
+    private CategoryService categories;
+    private ProductService products;
     private Theme theme;
 
     @FXML
@@ -65,8 +72,10 @@ public class MainController {
     }
 
     /** Call once, after the view is placed in a scene. */
-    public void setUp(SettingsService settings) throws SQLException {
+    public void setUp(SettingsService settings, CategoryService categories, ProductService products) throws SQLException {
         this.settings = settings;
+        this.categories = categories;
+        this.products = products;
         applyTheme(settings.loadTheme());
     }
 
@@ -84,10 +93,7 @@ public class MainController {
             settings.saveTheme(theme);
         } catch (SQLException e) {
             e.printStackTrace();
-            Alert alert = new Alert(Alert.AlertType.ERROR, "تعذر حفظ اختيار المظهر.");
-            alert.initOwner(contentArea.getScene().getWindow());
-            alert.setHeaderText(null);
-            alert.show();
+            Dialogs.error(contentArea, "تعذر حفظ اختيار المظهر.");
         }
     }
 
@@ -101,9 +107,39 @@ public class MainController {
 
     private void show(Section section) {
         pageTitle.setText(section.title);
+        if (section == Section.PRODUCTS) {
+            showProducts();
+            return;
+        }
+        if (section == Section.CATEGORIES) {
+            showCategories();
+            return;
+        }
         Label placeholder = new Label("قسم " + section.title + " قيد الإعداد", Icons.of(section.icon));
         placeholder.setContentDisplay(ContentDisplay.TOP);
         placeholder.getStyleClass().add("empty-text");
         contentArea.getChildren().setAll(placeholder);
+    }
+
+    private void showCategories() {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/CategoriesView.fxml"));
+        try {
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        loader.<CategoriesController>getController().setUp(categories);
+    }
+
+    private void showProducts() {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/ProductsView.fxml"));
+        try {
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        loader.<ProductsController>getController().setUp(products);
     }
 }

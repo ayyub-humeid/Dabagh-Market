@@ -6,7 +6,8 @@
       "Bash(\"C:/Users/ayoub/.claude/skills/impeccable/scripts/impeccable\" context *)",
       "Read(//c/Users/ayoub/.claude/skills/impeccable/reference/**)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git reset *)"
     ]
   }
 }
