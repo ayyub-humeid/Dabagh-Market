@@ -6,6 +6,7 @@ enum Section {
     SALES("المبيعات", Icons.SALES),
     CUSTOMERS("الزبائن والديون", Icons.CUSTOMERS),
     PRODUCTS("المنتجات", Icons.PRODUCTS),
+    CATEGORIES("التصنيفات", Icons.CATEGORIES),
     PURCHASES("المشتريات", Icons.PURCHASES),
     SUPPLIERS("الموردون", Icons.SUPPLIERS),
     ACCOUNTS("الحسابات", Icons.ACCOUNTS),

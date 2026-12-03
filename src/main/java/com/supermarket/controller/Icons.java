@@ -14,6 +14,7 @@ final class Icons {
     static final String CUSTOMERS = "M5 8 A4 4 0 1 0 13 8 A4 4 0 1 0 5 8 M2 21 C2 17 5 15 9 15 C13 15 16 17 16 21 "
             + "M16 4.5 C20 5 20 11 16 11.5 M18 15.5 C20.5 16 22 18 22 21";
     static final String PRODUCTS = "M3 7.5 L12 3 L21 7.5 V16.5 L12 21 L3 16.5 Z M3 7.5 L12 12 L21 7.5 M12 12 V21";
+    static final String CATEGORIES = "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z";
     static final String PURCHASES = "M3 4 H5 L7.5 16 H18 L21 8 H6 M8 20 A1 1 0 1 0 10 20 A1 1 0 1 0 8 20 "
             + "M16 20 A1 1 0 1 0 18 20 A1 1 0 1 0 16 20";
     static final String SUPPLIERS = "M2 6 H14 V17 H2 Z M14 10 H18 L22 13.5 V17 H14 "

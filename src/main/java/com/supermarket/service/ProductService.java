@@ -1,0 +1,104 @@
+package com.supermarket.service;
+
+import com.supermarket.dao.CategoryDao;
+import com.supermarket.dao.ProductDao;
+import com.supermarket.database.DatabaseManager;
+import com.supermarket.model.Category;
+import com.supermarket.model.Product;
+import com.supermarket.util.DbValues;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+
+public class ProductService {
+
+    private final DatabaseManager database;
+    private final ProductDao products = new ProductDao();
+    private final CategoryDao categories = new CategoryDao();
+
+    public ProductService(DatabaseManager database) {
+        this.database = database;
+    }
+
+    public List<Category> allCategories() throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return categories.findAll(c);
+        }
+    }
+
+    public Optional<Product> findByBarcode(String barcode) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return products.findByBarcode(c, barcode);
+        }
+    }
+
+    public List<Product> search(String nameOrBarcode, Long categoryId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return products.search(c, nameOrBarcode, categoryId);
+        }
+    }
+
+    public void add(String barcode, String name, Long categoryId, BigDecimal purchasePrice,
+                    BigDecimal salePrice, BigDecimal quantity, String unit) throws SQLException {
+        final String barcodeStr = barcode.strip();
+        final String nameStr = name.strip();
+        final String unitStr = unit.strip();
+        database.inTransaction(c -> {
+            validate(c, barcodeStr, nameStr, purchasePrice, salePrice, unitStr, 0);
+            products.insert(c, new Product(0, barcodeStr, nameStr, categoryId, purchasePrice, salePrice, quantity, unitStr));
+            return null;
+        });
+    }
+
+    public void edit(long id, String barcode, String name, Long categoryId, BigDecimal purchasePrice,
+                     BigDecimal salePrice, String unit) throws SQLException {
+        final String barcodeStr = barcode.strip();
+        final String nameStr = name.strip();
+        final String unitStr = unit.strip();
+        database.inTransaction(c -> {
+            validate(c, barcodeStr, nameStr, purchasePrice, salePrice, unitStr, id);
+            Optional<Product> old = products.findById(c, id);
+            if (old.isEmpty()) {
+                throw new BusinessException("المنتج غير موجود.");
+            }
+            products.update(c, new Product(id, barcodeStr, nameStr, categoryId, purchasePrice, salePrice,
+                    old.get().quantity(), unitStr));
+            return null;
+        });
+    }
+
+    public void delete(long id) throws SQLException {
+        database.inTransaction(c -> {
+            products.delete(c, id);
+            return null;
+        });
+    }
+
+    private void validate(Connection c, String barcode, String name, BigDecimal purchasePrice,
+                          BigDecimal salePrice, String unit, long ownId) throws SQLException {
+        if (barcode.isEmpty()) {
+            throw new BusinessException("اكتب رمز المنتج.");
+        }
+        if (name.isEmpty()) {
+            throw new BusinessException("اكتب اسم المنتج.");
+        }
+        if (purchasePrice == null || purchasePrice.signum() < 0) {
+            throw new BusinessException("سعر الشراء يجب أن يكون موجب.");
+        }
+        if (salePrice == null || salePrice.signum() < 0) {
+            throw new BusinessException("سعر البيع يجب أن يكون موجب.");
+        }
+        if (purchasePrice.scale() > 2 || salePrice.scale() > 2) {
+            throw new BusinessException("السعر يصل إلى فلسين فقط.");
+        }
+
+        boolean barcodeTaken = products.search(c, barcode, null).stream()
+                .anyMatch(p -> p.id() != ownId && p.barcode().equals(barcode));
+        if (barcodeTaken) {
+            throw new BusinessException("رمز هذا المنتج موجود.");
+        }
+    }
+}

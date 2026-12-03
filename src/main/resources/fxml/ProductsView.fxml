@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.supermarket.controller.ProductsController"
+      styleClass="module" spacing="12">
+
+    <HBox styleClass="toolbar" spacing="8">
+        <Label text="اسم المنتج / الرمز" styleClass="label-bold"/>
+        <TextField fx:id="nameOrBarcodeField" promptText="بحث" accessibleText="بحث باسم أو رمز"
+                   HBox.hgrow="ALWAYS"/>
+        <Label text="التصنيف"/>
+        <ComboBox fx:id="categoryCombo" prefWidth="150"/>
+    </HBox>
+
+    <TableView fx:id="table" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="barcodeColumn" text="الباركود" prefWidth="120"/>
+            <TableColumn fx:id="nameColumn" text="المنتج"/>
+            <TableColumn fx:id="categoryColumn" text="التصنيف" prefWidth="120"/>
+            <TableColumn fx:id="purchaseColumn" text="الشراء" prefWidth="100"/>
+            <TableColumn fx:id="saleColumn" text="البيع" prefWidth="100"/>
+            <TableColumn fx:id="quantityColumn" text="الكمية" prefWidth="100"/>
+            <TableColumn fx:id="unitColumn" text="الوحدة" prefWidth="80"/>
+        </columns>
+    </TableView>
+
+    <TitledPane text="إضافة / تعديل منتج" collapsible="false">
+        <VBox styleClass="form-box" spacing="8">
+            <HBox spacing="8">
+                <VBox HBox.hgrow="ALWAYS">
+                    <Label text="الرمز" styleClass="label-bold"/>
+                    <TextField fx:id="barcodeField" accessibleText="رمز المنتج"/>
+                </VBox>
+                <VBox HBox.hgrow="ALWAYS">
+                    <Label text="اسم المنتج" styleClass="label-bold"/>
+                    <TextField fx:id="productNameField" accessibleText="اسم المنتج"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="8">
+                <VBox HBox.hgrow="ALWAYS">
+                    <Label text="التصنيف (اختياري)" styleClass="label-bold"/>
+                    <ComboBox fx:id="editCategoryCombo"/>
+                </VBox>
+                <VBox prefWidth="120">
+                    <Label text="الوحدة (اختياري)" styleClass="label-bold"/>
+                    <TextField fx:id="unitField" accessibleText="الوحدة"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="8">
+                <VBox prefWidth="150">
+                    <Label text="سعر الشراء (اختياري)" styleClass="label-bold"/>
+                    <TextField fx:id="purchaseField" accessibleText="سعر الشراء"/>
+                </VBox>
+                <VBox prefWidth="150">
+                    <Label text="سعر البيع" styleClass="label-bold"/>
+                    <TextField fx:id="saleField" accessibleText="سعر البيع"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="8">
+                <Button fx:id="saveButton" onAction="#save"/>
+                <Button fx:id="cancelButton" text="إلغاء" onAction="#cancelEdit" styleClass="secondary"/>
+            </HBox>
+        </VBox>
+    </TitledPane>
+
+    <HBox styleClass="toolbar">
+        <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
+        <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
+    </HBox>
+
+</VBox>

@@ -35,4 +35,15 @@ public final class DbValues {
     public static LocalDateTime toDateTime(String text) {
         return LocalDateTime.parse(text, DATE_TIME);
     }
+
+    public static String formatPrice(BigDecimal price) {
+        return price == null ? "0" : price.setScale(2).toPlainString();
+    }
+
+    public static String formatQuantity(BigDecimal quantity) {
+        if (quantity == null || quantity.signum() == 0) {
+            return "—";
+        }
+        return quantity.stripTrailingZeros().toPlainString();
+    }
 }
