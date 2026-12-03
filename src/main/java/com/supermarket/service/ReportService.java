@@ -14,7 +14,7 @@ public class ReportService {
 
     /** Sales value, money that moved, and outstanding debts are kept apart on purpose. */
     public record Report(ReportDao.Sales sales, ReportDao.Split salesPaid, ReportDao.Split invoiceMoney,
-                         ReportDao.Split debtCollections, ReportDao.Split refunds,
+                         ReportDao.Split debtCollections, ReportDao.Split refunds, ReportDao.Split supplierMoney,
                          List<CustomerService.Account> debtors) {
     }
 
@@ -38,7 +38,7 @@ public class ReportService {
         try (Connection c = database.getConnection()) {
             return new Report(reports.sales(c, from, to), reports.salesPaid(c, from, to),
                     reports.invoiceMoney(c, from, to), reports.debtCollections(c, from, to),
-                    reports.refunds(c, from, to), debtors);
+                    reports.refunds(c, from, to), reports.supplierMoney(c, from, to), debtors);
         }
     }
 }

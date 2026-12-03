@@ -443,10 +443,67 @@
 
 /* Dashboard */
 .button.quick-action {
-    -fx-font-size: 22px;
-    -fx-padding: 28 48;
-    -fx-background-radius: 10;
+    -fx-font-size: 20px;
+    -fx-padding: 14 24;
+    -fx-background-radius: 8;
     -fx-graphic-text-gap: 12;
+}
+
+.button.dash-action {
+    -fx-graphic-text-gap: 8;
+}
+
+.dashboard .list-cell, .dashboard .list-cell:selected {
+    -fx-padding: 0 0 14 0;
+}
+
+.slip {
+    -fx-background-color: -app-surface;
+    -fx-padding: 14 18 10 18;
+    -fx-font-size: 14px;
+}
+
+.slip-edge {
+    -fx-background-color: -app-surface;
+    -fx-min-height: 9;
+    -fx-max-height: 9;
+    -fx-shape: "M0 0 H100 L95 10 L90 0 L85 10 L80 0 L75 10 L70 0 L65 10 L60 0 L55 10 L50 0 L45 10 L40 0 L35 10 L30 0 L25 10 L20 0 L15 10 L10 0 L5 10 Z";
+}
+
+.slip-rule {
+    -fx-min-height: 1;
+    -fx-max-height: 1;
+    -fx-border-color: -app-text-muted transparent transparent transparent;
+    -fx-border-style: dashed;
+}
+
+.slip-title, .dash-heading {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 16px;
+    -fx-text-fill: -app-text;
+}
+
+.slip-total {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 32px;
+    -fx-text-fill: -app-primary;
+}
+
+.dash-panel {
+    -fx-background-color: -app-surface;
+    -fx-background-radius: 8;
+    -fx-padding: 12 16;
+}
+
+.dash-row .button.secondary, .dash-panel > .button.secondary {
+    -fx-padding: 2 12;
+}
+
+.dash-row {
+    -fx-padding: 6 0 0 0;
+    -fx-border-color: -app-border transparent transparent transparent;
 }
 
 .quick-action .icon {

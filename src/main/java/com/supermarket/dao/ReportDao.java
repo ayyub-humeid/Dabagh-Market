@@ -61,6 +61,14 @@ public class ReportDao {
                 from, from, to, to);
     }
 
+    /** Paid to suppliers in the period, less what they gave back. */
+    public Split supplierMoney(Connection c, LocalDateTime from, LocalDateTime to) throws SQLException {
+        return split(c, "SELECT method, amount_agorot AS amount FROM purchase_payment WHERE "
+                + IN_PERIOD.formatted("date_time")
+                + " UNION ALL SELECT method, -amount_agorot FROM purchase_return WHERE "
+                + IN_PERIOD.formatted("date_time"), from, from, to, to, from, from, to, to);
+    }
+
     private Split split(Connection c, String rows, Object... values) throws SQLException {
         return Sql.one(c, "SELECT SUM(CASE WHEN method = 'cash' THEN amount ELSE 0 END) AS cash, "
                         + "SUM(CASE WHEN method = 'electronic' THEN amount ELSE 0 END) AS electronic FROM (" + rows + ")",

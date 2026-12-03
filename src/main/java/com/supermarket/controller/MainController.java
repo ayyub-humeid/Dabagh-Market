@@ -15,10 +15,7 @@ import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
 import com.supermarket.service.SettingsService;
 import com.supermarket.util.Theme;
-import com.supermarket.model.Product;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
-import javafx.scene.layout.FlowPane;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -34,7 +31,6 @@ import javafx.scene.layout.VBox;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.sql.SQLException;
-import java.util.List;
 
 public class MainController {
 
@@ -198,34 +194,20 @@ public class MainController {
     }
 
     private void showDashboard() {
-        Button newSale = new Button("فاتورة جديدة", Icons.of(Icons.SALES));
-        newSale.getStyleClass().add("quick-action");
-        newSale.setContentDisplay(ContentDisplay.TOP);
-        newSale.setOnAction(event -> openSales());
-
-        FlowPane cards = new FlowPane(8, 8);
-        cards.setAlignment(Pos.CENTER);
-        cards.setMaxWidth(680);
-        try {
-            // Not there yet on the first draw; setUp draws this page again.
-            for (Product product : products == null ? List.<Product>of() : products.mostSold(12)) {
-                cards.getChildren().add(SalesController.card(product, () -> {
-                    openSales();
-                    sales.addProduct(product);
-                }));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            Dialogs.error(contentArea, "تعذر الوصول إلى قاعدة البيانات.");
+        // Not there yet on the first draw; setUp draws this page again.
+        if (products == null) {
+            return;
         }
-        VBox home = new VBox(24, newSale, cards);
-        home.setAlignment(Pos.CENTER);
-        contentArea.getChildren().setAll(home);
+        var services = new DashboardView.Services(reports, debts, suppliers, products, expenses);
+        contentArea.getChildren().setAll(new DashboardView(services, this::open, product -> {
+            open(Section.SALES);
+            sales.addProduct(product);
+        }).node());
     }
 
-    private void openSales() {
+    private void open(Section section) {
         navigation.getToggles().stream()
-                .filter(item -> item.getUserData() == Section.SALES)
+                .filter(item -> item.getUserData() == section)
                 .findFirst().ifPresent(navigation::selectToggle);
     }
 
