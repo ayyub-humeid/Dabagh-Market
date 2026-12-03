@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,59 @@ public class PurchaseInvoiceDao {
     public void setPaid(Connection c, long id, BigDecimal paid, BigDecimal remaining) throws SQLException {
         Sql.executeOne(c, "UPDATE purchase_invoice SET paid_agorot = ?, remaining_agorot = ? WHERE id = ?",
                 DbValues.toAgorot(paid), DbValues.toAgorot(remaining), id);
+    }
+
+    public void update(Connection c, PurchaseInvoice i) throws SQLException {
+        Sql.executeOne(c, """
+                UPDATE purchase_invoice SET supplier_id = ?, total_agorot = ?, paid_agorot = ?,
+                    remaining_agorot = ?, notes = ?
+                WHERE id = ?""",
+                i.supplierId(), DbValues.toAgorot(i.total()), DbValues.toAgorot(i.paid()),
+                DbValues.toAgorot(i.remaining()), i.notes(), i.id());
+    }
+
+    public void deleteLines(Connection c, List<PurchaseLine> lines) throws SQLException {
+        for (PurchaseLine line : lines) {
+            Sql.executeOne(c, "DELETE FROM purchase_line WHERE id = ?", line.id());
+        }
+    }
+
+    /** Money the supplier gave back. */
+    public record Return(BigDecimal amount, PaymentMethod method, LocalDateTime dateTime) {
+    }
+
+    public void insertReturn(Connection c, long id, BigDecimal amount, PaymentMethod method, Long accountId,
+                             LocalDateTime when) throws SQLException {
+        Sql.insert(c, """
+                INSERT INTO purchase_return (purchase_invoice_id, amount_agorot, method, account_id, date_time)
+                VALUES (?, ?, ?, ?, ?)""",
+                id, DbValues.toAgorot(amount), method.dbValue(), accountId, when);
+    }
+
+    public List<Return> findReturns(Connection c, long id) throws SQLException {
+        return Sql.list(c, "SELECT * FROM purchase_return WHERE purchase_invoice_id = ? ORDER BY date_time, id",
+                row -> new Return(DbValues.fromAgorot(row.getLong("amount_agorot")),
+                        PaymentMethod.fromDb(row.getString("method")),
+                        DbValues.toDateTime(row.getString("date_time"))), id);
+    }
+
+    public void cancel(Connection c, long id, LocalDateTime when) throws SQLException {
+        Sql.insert(c, "INSERT INTO purchase_cancel (purchase_invoice_id, date_time) VALUES (?, ?)", id, when);
+    }
+
+    /** When the purchase was cancelled, or empty while it stands. */
+    public Optional<LocalDateTime> cancelledAt(Connection c, long id) throws SQLException {
+        return Sql.one(c, "SELECT date_time FROM purchase_cancel WHERE purchase_invoice_id = ?",
+                row -> DbValues.toDateTime(row.getString("date_time")), id);
+    }
+
+    /** Whether a standing purchase after this one also bought the product. */
+    public boolean boughtLater(Connection c, long id, long productId) throws SQLException {
+        return Sql.one(c, """
+                SELECT 1 AS found FROM purchase_line l
+                WHERE l.product_id = ? AND l.purchase_invoice_id > ?
+                    AND l.purchase_invoice_id NOT IN (SELECT purchase_invoice_id FROM purchase_cancel)
+                LIMIT 1""", row -> true, productId, id).isPresent();
     }
 
     /** Includes lines and payments. */

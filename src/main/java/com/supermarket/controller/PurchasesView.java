@@ -26,6 +26,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -61,6 +62,11 @@ final class PurchasesView {
     private final Label total = Ui.stats();
     private final Label message = new Label();
     private Product picked;
+    // Null while entering a new purchase.
+    private PurchaseInvoice editing;
+    private final Label editNote = new Label();
+    private Button saveButton;
+    private Button clearButton;
 
     // Earlier purchases
     private final ComboBox<Supplier> bySupplier = new ComboBox<>();
@@ -141,15 +147,19 @@ final class PurchasesView {
         message.getStyleClass().add("sale-message");
         showTotal();
 
-        return new VBox(8,
+        saveButton = Ui.button("حفظ فاتورة الشراء", null, this::save);
+        clearButton = Ui.button("تفريغ", "secondary", this::clear);
+        editNote.getStyleClass().add("label-bold");
+        editNote.managedProperty().bind(editNote.textProperty().isNotEmpty());
+
+        return new VBox(8, editNote,
                 Ui.row(Ui.caption("المورد"), supplier, notes),
                 Ui.row(search, Ui.caption("الكمية"), quantity, Ui.caption("السعر"), price,
                         Ui.button("إضافة", null, this::addLine)),
                 suggestions, lines,
                 Ui.row(remove, Ui.spring(), total),
                 Ui.row(Ui.caption("دفعنا نقداً"), cash, Ui.caption("إلكترونياً"), electronic, account),
-                Ui.row(Ui.button("حفظ فاتورة الشراء", null, this::save),
-                        Ui.button("تفريغ", "secondary", this::clear), message));
+                Ui.row(saveButton, clearButton, message));
     }
 
     private VBox history() {
@@ -162,19 +172,27 @@ final class PurchasesView {
         Ui.column(list, "التاريخ", 110, r -> r.invoice().dateTime().format(DAY));
         Ui.column(list, "المورد", 160, r -> r.supplier().name());
         Ui.column(list, "الإجمالي", 90, r -> Ui.money(r.invoice().total()));
-        Ui.column(list, "المدفوع", 90, r -> Ui.money(r.invoice().paid()));
-        Ui.column(list, "الباقي", 90, r -> Ui.money(r.invoice().remaining()));
+        Ui.column(list, "المدفوع", 90, r -> r.cancelled() ? "—" : Ui.money(r.invoice().paid()));
+        Ui.column(list, "الباقي", 90, r -> r.cancelled() ? "—" : Ui.money(r.invoice().remaining()));
+        Ui.column(list, "الحالة", 70, r -> r.cancelled() ? "ملغاة" : "فعّالة");
         details.setWrapText(true);
         details.setMinHeight(40);
         Button pay = Ui.button("تسديد دفعة", null, this::pay);
         pay.setDisable(true);
+        Button change = Ui.button("تعديل", "secondary", this::startEdit);
+        Button cancel = Ui.button("إلغاء الفاتورة", "danger", this::cancelPurchase);
+        change.setDisable(true);
+        cancel.setDisable(true);
         list.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> {
-            pay.setDisable(row == null || row.invoice().remaining().signum() == 0);
+            boolean closed = row == null || row.cancelled();
+            pay.setDisable(closed || row.invoice().remaining().signum() == 0);
+            change.setDisable(closed);
+            cancel.setDisable(closed);
             details.setText(row == null ? "" : describe(row.invoice()));
         });
         Button everyone = Ui.button("مسح المورد", "secondary", () -> bySupplier.setValue(null));
         return new VBox(8, Ui.period(from, to), Ui.row(bySupplier, everyone, unpaid), list, details,
-                Ui.row(pay, Ui.spring(), stats));
+                Ui.row(pay, change, cancel, Ui.spring(), stats));
     }
 
     private static String describe(PurchaseInvoice invoice) {
@@ -222,11 +240,11 @@ final class PurchasesView {
                 .filter(r -> from.getValue() == null
                         || !r.invoice().dateTime().toLocalDate().isBefore(from.getValue()))
                 .filter(r -> to.getValue() == null || !r.invoice().dateTime().toLocalDate().isAfter(to.getValue()))
-                .filter(r -> !unpaid.isSelected() || r.invoice().remaining().signum() > 0)
+                .filter(r -> !unpaid.isSelected() || !r.cancelled() && r.invoice().remaining().signum() > 0)
                 .toList();
         list.getItems().setAll(rows);
-        BigDecimal sum = rows.stream().map(r -> r.invoice().total()).reduce(Ui.zero(), BigDecimal::add);
-        BigDecimal left = rows.stream().map(r -> r.invoice().remaining()).reduce(Ui.zero(), BigDecimal::add);
+        BigDecimal sum = rows.stream().filter(r -> !r.cancelled()).map(r -> r.invoice().total()).reduce(Ui.zero(), BigDecimal::add);
+        BigDecimal left = rows.stream().filter(r -> !r.cancelled()).map(r -> r.invoice().remaining()).reduce(Ui.zero(), BigDecimal::add);
         stats.setText("المشتريات: " + Ui.money(sum) + "    الباقي: " + Ui.money(left) + " شيكل");
     }
 
@@ -289,13 +307,30 @@ final class PurchasesView {
         try {
             Supplier seller = supplier.getValue();
             BigDecimal transfer = Ui.amount(electronic);
-            long number = service.save(seller == null ? null : seller.id(), List.copyOf(lines.getItems()),
-                    Ui.amount(cash), transfer,
-                    transfer.signum() > 0 && account.getValue() != null ? account.getValue().id() : null,
-                    notes.getText());
+            Long supplierId = seller == null ? null : seller.id();
+            Long paidFrom = transfer.signum() > 0 && account.getValue() != null ? account.getValue().id() : null;
+            String done;
+            if (editing == null) {
+                long number = service.save(supplierId, List.copyOf(lines.getItems()), Ui.amount(cash), transfer,
+                        paidFrom, notes.getText());
+                done = "تم حفظ فاتورة الشراء رقم " + number;
+            } else {
+                BigDecimal back = editing.paid().subtract(linesTotal()).max(BigDecimal.ZERO);
+                Returned returned = new Returned(null, null);
+                if (back.signum() > 0) {
+                    Optional<Returned> answer = askReturn(back);
+                    if (answer.isEmpty()) {
+                        return;
+                    }
+                    returned = answer.get();
+                }
+                service.edit(editing.id(), supplierId, List.copyOf(lines.getItems()), Ui.amount(cash), transfer,
+                        paidFrom, notes.getText(), returned.method(), returned.accountId());
+                done = "تم تعديل فاتورة الشراء رقم " + editing.invoiceNumber();
+            }
             clear();
             reload();
-            say("تم حفظ فاتورة الشراء رقم " + number, false);
+            say(done, false);
         } catch (BusinessException e) {
             say(e.getMessage(), true);
         } catch (SQLException e) {
@@ -350,6 +385,87 @@ final class PurchasesView {
         });
     }
 
+    private record Returned(PaymentMethod method, Long accountId) {
+    }
+
+    /** Asks how the supplier gave the money back. Empty if the user backs out. */
+    private Optional<Returned> askReturn(BigDecimal amount) throws SQLException {
+        ButtonType yes = new ButtonType("تأكيد", ButtonBar.ButtonData.OK_DONE);
+        Alert dialog = Dialogs.alert(root, Alert.AlertType.NONE, "", yes,
+                new ButtonType("تراجع", ButtonBar.ButtonData.CANCEL_CLOSE));
+        Label owed = Ui.stats();
+        owed.setText("يُرجع المورد: " + Ui.money(amount) + " شيكل");
+        ToggleGroup method = new ToggleGroup();
+        RadioButton inCash = new RadioButton("نقدي");
+        RadioButton transfer = new RadioButton("إلكتروني");
+        inCash.setToggleGroup(method);
+        transfer.setToggleGroup(method);
+        inCash.setSelected(true);
+        ComboBox<Account> into = Ui.accounts("إلى أي حساب؟");
+        into.setMaxWidth(Double.MAX_VALUE);
+        into.getItems().setAll(accountService.all());
+        into.disableProperty().bind(inCash.selectedProperty());
+        VBox form = new VBox(8, owed, Ui.row(inCash, transfer), into);
+        form.setPrefWidth(340);
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().lookupButton(yes).disableProperty()
+                .bind(transfer.selectedProperty().and(into.valueProperty().isNull()));
+        if (dialog.showAndWait().filter(yes::equals).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(inCash.isSelected() ? new Returned(PaymentMethod.CASH, null)
+                : new Returned(PaymentMethod.ELECTRONIC, into.getValue().id()));
+    }
+
+    private void startEdit() {
+        PurchaseInvoice invoice = list.getSelectionModel().getSelectedItem().invoice();
+        if (editing == null && !lines.getItems().isEmpty()
+                && !Dialogs.confirm(list, "توجد فاتورة شراء لم تُحفظ. تجاهلها؟", "تجاهل")) {
+            return;
+        }
+        clear();
+        editing = invoice;
+        supplier.setValue(supplier.getItems().stream().filter(s -> s.id() == invoice.supplierId())
+                .findFirst().orElse(null));
+        notes.setText(invoice.notes() == null ? "" : invoice.notes());
+        lines.getItems().setAll(invoice.lines());
+        editNote.setText("تعديل فاتورة الشراء رقم " + invoice.invoiceNumber() + "    المدفوع سابقاً: "
+                + Ui.money(invoice.paid()) + " شيكل. المبالغ أدناه تُدفع الآن.");
+        saveButton.setText("حفظ التعديل");
+        clearButton.setText("إلغاء التعديل");
+        showTotal();
+        // The first of the two toggle buttons shows the entry form.
+        ((ToggleButton) ((HBox) root.getChildren().getFirst()).getChildren().getFirst()).fire();
+    }
+
+    private void cancelPurchase() {
+        PurchaseInvoice invoice = list.getSelectionModel().getSelectedItem().invoice();
+        Ui.run(list, () -> {
+            if (!Dialogs.confirm(list, "إلغاء فاتورة الشراء رقم " + invoice.invoiceNumber()
+                    + "؟ ستُخصم كمياتها من المخزون.", "إلغاء الفاتورة")) {
+                return;
+            }
+            Returned returned = new Returned(null, null);
+            if (invoice.paid().signum() > 0) {
+                Optional<Returned> answer = askReturn(invoice.paid());
+                if (answer.isEmpty()) {
+                    return;
+                }
+                returned = answer.get();
+            }
+            service.cancel(invoice.id(), returned.method(), returned.accountId());
+            // The invoice open in the editor may be the one just cancelled.
+            if (editing != null && editing.id() == invoice.id()) {
+                clear();
+            }
+            loadList();
+        });
+    }
+
+    private BigDecimal linesTotal() {
+        return lines.getItems().stream().map(PurchaseLine::lineTotal).reduce(Ui.zero(), BigDecimal::add);
+    }
+
     private void showSuggestions(boolean show) {
         suggestions.setVisible(show);
         suggestions.setManaged(show);
@@ -369,6 +485,10 @@ final class PurchasesView {
     }
 
     private void clear() {
+        editing = null;
+        editNote.setText("");
+        saveButton.setText("حفظ فاتورة الشراء");
+        clearButton.setText("تفريغ");
         lines.getItems().clear();
         picked = null;
         search.clear();

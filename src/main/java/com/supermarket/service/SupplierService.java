@@ -39,9 +39,12 @@ public class SupplierService {
         try (Connection c = database.getConnection()) {
             List<Account> result = new ArrayList<>();
             for (Supplier supplier : suppliers.search(c, text)) {
-                BigDecimal owed = purchases.findBySupplier(c, supplier.id()).stream()
-                        .map(PurchaseInvoice::remaining)
-                        .reduce(new BigDecimal("0.00"), BigDecimal::add);
+                BigDecimal owed = new BigDecimal("0.00");
+                for (PurchaseInvoice invoice : purchases.findBySupplier(c, supplier.id())) {
+                    if (purchases.cancelledAt(c, invoice.id()).isEmpty()) {
+                        owed = owed.add(invoice.remaining());
+                    }
+                }
                 result.add(new Account(supplier, owed));
             }
             return result;
@@ -95,6 +98,11 @@ public class SupplierService {
                 for (PurchasePayment p : invoice.payments()) {
                     rows.add(new Line(p.dateTime(), "دفعة على " + number, none, p.amount(), none));
                 }
+                for (PurchaseInvoiceDao.Return r : purchases.findReturns(c, invoice.id())) {
+                    rows.add(new Line(r.dateTime(), "إرجاع مبلغ من " + number, none, r.amount().negate(), none));
+                }
+                purchases.cancelledAt(c, invoice.id()).ifPresent(when ->
+                        rows.add(new Line(when, "إلغاء " + number, invoice.total().negate(), none, none)));
             }
             rows.sort(Comparator.comparing(Line::dateTime));
             BigDecimal owed = new BigDecimal("0.00");

@@ -138,6 +138,21 @@ CREATE TABLE IF NOT EXISTS purchase_payment (
     CHECK ((method = 'electronic') = (account_id IS NOT NULL))
 );
 
+CREATE TABLE IF NOT EXISTS purchase_return (
+    id INTEGER PRIMARY KEY,
+    purchase_invoice_id INTEGER NOT NULL REFERENCES purchase_invoice(id),
+    amount_agorot INTEGER NOT NULL CHECK (amount_agorot > 0),
+    method TEXT NOT NULL CHECK (method IN ('cash', 'electronic')),
+    account_id INTEGER REFERENCES account(id),
+    date_time TEXT NOT NULL,
+    CHECK ((method = 'electronic') = (account_id IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS purchase_cancel (
+    purchase_invoice_id INTEGER PRIMARY KEY REFERENCES purchase_invoice(id),
+    date_time TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS expense (
     id INTEGER PRIMARY KEY,
     amount_agorot INTEGER NOT NULL CHECK (amount_agorot > 0),

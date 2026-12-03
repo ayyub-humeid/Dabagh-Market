@@ -38,6 +38,11 @@ public class AccountMovementDao {
                         -p.amount_agorot, p.account_id
                     FROM purchase_payment p JOIN purchase_invoice i ON i.id = p.purchase_invoice_id
                         JOIN supplier s ON s.id = i.supplier_id
+                    UNION ALL
+                    SELECT r.date_time, 'إرجاع من مورد', s.name || ' - فاتورة شراء رقم ' || i.invoice_number,
+                        r.amount_agorot, r.account_id
+                    FROM purchase_return r JOIN purchase_invoice i ON i.id = r.purchase_invoice_id
+                        JOIN supplier s ON s.id = i.supplier_id
                 )
                 WHERE account_id = ? AND (? IS NULL OR date_time >= ?) AND (? IS NULL OR date_time < ?)
                 ORDER BY date_time DESC""",
