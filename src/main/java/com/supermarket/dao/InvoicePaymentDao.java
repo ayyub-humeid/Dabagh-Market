@@ -36,6 +36,12 @@ public class InvoicePaymentDao {
                 InvoicePaymentDao::map, invoiceId);
     }
 
+    /** Active payments only. */
+    public List<InvoicePayment> findByAccount(Connection c, long accountId) throws SQLException {
+        return Sql.list(c, "SELECT * FROM invoice_payment WHERE account_id = ? AND status = 'active'",
+                InvoicePaymentDao::map, accountId);
+    }
+
     private static InvoicePayment map(ResultSet row) throws SQLException {
         return new InvoicePayment(row.getLong("id"), row.getLong("invoice_id"),
                 DbValues.fromAgorot(row.getLong("amount_agorot")), PaymentMethod.fromDb(row.getString("method")),

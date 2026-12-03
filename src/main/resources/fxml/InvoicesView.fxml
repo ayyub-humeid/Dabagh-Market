@@ -17,6 +17,7 @@
         <TextField fx:id="customerField" promptText="الزبون: الاسم أو الهاتف" prefWidth="200"
                    accessibleText="بحث عن الزبون"/>
         <ComboBox fx:id="statusCombo" accessibleText="حالة الفاتورة"/>
+        <ComboBox fx:id="accountCombo" prefWidth="190" accessibleText="الحساب"/>
     </FlowPane>
 
     <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="120">

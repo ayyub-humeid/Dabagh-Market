@@ -47,6 +47,8 @@ public class InvoicesController {
     @FXML
     private ComboBox<String> statusCombo;
     @FXML
+    private ComboBox<Account> accountCombo;
+    @FXML
     private TableView<InvoiceService.Row> table;
     @FXML
     private TableColumn<InvoiceService.Row, String> numberColumn;
@@ -73,8 +75,8 @@ public class InvoicesController {
     private final FilteredList<InvoiceService.Row> visible = new FilteredList<>(invoices);
     private InvoiceService service;
     private LongConsumer onEdit;
-    // Changing both dates from a button should load once, not twice.
-    private boolean settingDates;
+    // Set while the code changes a filter itself, so that it does not load a second time.
+    private boolean loading;
 
     @FXML
     private void initialize() {
@@ -100,6 +102,23 @@ public class InvoicesController {
         statusCombo.getSelectionModel().selectFirst();
         statusCombo.getSelectionModel().selectedIndexProperty().addListener((property, previous, index) -> load());
 
+        accountCombo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Account account) {
+                return account == null || account.id() == 0 ? "كل الحسابات" : account.owner() + " - " + account.name();
+            }
+
+            @Override
+            public Account fromString(String text) {
+                return null;
+            }
+        });
+        accountCombo.valueProperty().addListener((property, previous, account) -> {
+            if (!loading) {
+                load();
+            }
+        });
+
         StringConverter<LocalDate> converter = new StringConverter<>() {
             @Override
             public String toString(LocalDate date) {
@@ -119,7 +138,7 @@ public class InvoicesController {
             picker.setConverter(converter);
             picker.setPromptText("كل التواريخ");
             picker.valueProperty().addListener((property, previous, date) -> {
-                if (!settingDates) {
+                if (!loading) {
                     load();
                 }
             });
@@ -145,10 +164,10 @@ public class InvoicesController {
     }
 
     private void showRange(LocalDate from, LocalDate to) {
-        settingDates = true;
+        loading = true;
         fromDate.setValue(from);
         toDate.setValue(to);
-        settingDates = false;
+        loading = false;
         load();
     }
 
@@ -167,12 +186,25 @@ public class InvoicesController {
         int status = statusCombo.getSelectionModel().getSelectedIndex();
         try {
             table.getSelectionModel().clearSelection();
+            Long accountId = refreshAccounts();
             invoices.setAll(service.search(fromDate.getValue(), toDate.getValue(),
-                    status <= 0 ? null : RecordStatus.values()[status - 1]));
+                    status <= 0 ? null : RecordStatus.values()[status - 1], accountId));
             showSummary();
         } catch (SQLException e) {
             databaseError(e);
         }
+    }
+
+    /** Reloads the list so new accounts appear. Returns the chosen account's id, or null for all. */
+    private Long refreshAccounts() throws SQLException {
+        long chosen = accountCombo.getValue() == null ? 0 : accountCombo.getValue().id();
+        Account all = new Account(0, "", "", null);
+        loading = true;
+        accountCombo.getItems().setAll(all);
+        accountCombo.getItems().addAll(service.accounts());
+        accountCombo.setValue(accountCombo.getItems().stream().filter(a -> a.id() == chosen).findFirst().orElse(all));
+        loading = false;
+        return chosen == 0 ? null : chosen;
     }
 
     private void filterCustomer(String text) {
@@ -191,7 +223,11 @@ public class InvoicesController {
         summaryLabel.setText("الفواتير الفعّالة: " + counted.size()
                 + "    المبيعات: " + sum(counted.stream().map(Invoice::total).toList())
                 + "    المدفوع وقت البيع: " + sum(counted.stream().map(Invoice::paid).toList())
-                + "    الدين: " + sum(counted.stream().map(Invoice::remaining).toList()) + " شيكل");
+                + "    الدين: " + sum(counted.stream().map(Invoice::remaining).toList()) + " شيكل"
+                + (accountCombo.getValue() == null || accountCombo.getValue().id() == 0 ? ""
+                : "\nوصل إلى الحساب من هذه الفواتير: " + sum(visible.stream()
+                .filter(row -> row.invoice().status() == RecordStatus.ACTIVE)
+                .map(InvoiceService.Row::toAccount).toList()) + " شيكل"));
     }
 
     private void showDetails(InvoiceService.Row row) {
