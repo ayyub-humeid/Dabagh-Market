@@ -50,7 +50,7 @@ final class Dialogs {
     static Alert alert(Node owner, Alert.AlertType type, String message, ButtonType... buttons) {
         Alert alert = new Alert(type, message, buttons);
         alert.initOwner(owner.getScene().getWindow());
-        alert.setTitle("السوبرماركت");
+        alert.setTitle("الدباغ ماركت");
         alert.setHeaderText(null);
         DialogPane pane = alert.getDialogPane();
         pane.getStylesheets().setAll(owner.getScene().getStylesheets());

@@ -53,7 +53,7 @@ public class App extends Application {
         scene[0].setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         new SettingsService(database).loadTheme().applyTo(scene[0].getStylesheets());
 
-        stage.setTitle("السوبرماركت");
+        stage.setTitle("الدباغ ماركت");
         stage.setScene(scene[0]);
         stage.setMinWidth(1000);
         stage.setMinHeight(600);

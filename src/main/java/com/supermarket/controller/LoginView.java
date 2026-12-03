@@ -131,7 +131,7 @@ public final class LoginView {
     }
 
     private void show(String hint, javafx.scene.Node... content) {
-        Label title = new Label("السوبرماركت");
+        Label title = new Label("الدباغ ماركت");
         title.getStyleClass().add("page-title");
         Label subtitle = new Label(hint);
         subtitle.getStyleClass().add("summary-caption");

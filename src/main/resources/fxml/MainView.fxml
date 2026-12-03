@@ -9,7 +9,7 @@
     <!-- In right-to-left layout, "left" appears on the right side. -->
     <left>
         <VBox fx:id="sidebar" styleClass="sidebar" prefWidth="224" minWidth="224">
-            <Label text="السوبرماركت" styleClass="sidebar-title"/>
+            <Label text="الدباغ ماركت" styleClass="sidebar-title"/>
         </VBox>
     </left>
 

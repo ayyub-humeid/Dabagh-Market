@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
  */
 final class ReceiptPrinter {
 
-    private static final String SHOP = "السوبرماركت";
+    private static final String SHOP = "الدباغ ماركت";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     // The printable width of an 80mm roll, in points.
     private static final double WIDTH = 204;
