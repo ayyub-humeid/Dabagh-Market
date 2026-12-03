@@ -396,3 +396,16 @@
     -fx-text-fill: -app-text;
     -fx-font-size: 13px;
 }
+
+/* Invoice status: tinted so the normal text stays readable in both themes. */
+.table-cell.status-active {
+    -fx-background-color: rgba(34, 160, 80, 0.28);
+}
+
+.table-cell.status-cancelled {
+    -fx-background-color: rgba(230, 140, 20, 0.32);
+}
+
+.table-cell.status-deleted {
+    -fx-background-color: rgba(220, 50, 50, 0.30);
+}

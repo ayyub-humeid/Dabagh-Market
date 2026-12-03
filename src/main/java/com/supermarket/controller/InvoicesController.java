@@ -21,6 +21,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -93,6 +94,19 @@ public class InvoicesController {
         column(paidColumn, row -> DbValues.formatPrice(row.invoice().paid()));
         column(debtColumn, row -> DbValues.formatPrice(row.invoice().remaining()));
         column(statusColumn, row -> statusName(row.invoice().status()));
+        statusColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String name, boolean empty) {
+                super.updateItem(name, empty);
+                setText(empty ? null : name);
+                // Cells are reused, so the previous colour is removed first.
+                getStyleClass().removeIf(style -> style.startsWith("status-"));
+                InvoiceService.Row row = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (row != null) {
+                    getStyleClass().add("status-" + row.invoice().status().dbValue());
+                }
+            }
+        });
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setItems(visible);
         table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
