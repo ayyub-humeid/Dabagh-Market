@@ -8,6 +8,7 @@ import com.supermarket.model.PaymentMethod;
 import com.supermarket.model.PaymentStatus;
 import com.supermarket.model.Product;
 import com.supermarket.service.BusinessException;
+import com.supermarket.service.DebtService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleDraft;
 import com.supermarket.service.SaleService;
@@ -493,9 +494,20 @@ public class SalesController {
             return;
         }
         Account account = accountCombo.getValue();
+        Long customerId = customer == null ? null : customer.id();
+        BigDecimal unpaid = difference().subtract(paid.cash()).subtract(paid.electronic()).max(BigDecimal.ZERO);
+        BigDecimal back = saleService.excessAfter(editing.invoice().id(), customerId, unpaid);
+        DebtService.RefundBy debtRefund = null;
+        if (back.signum() > 0) {
+            var chosen = DebtsDialog.askRefund(root, saleService.accounts(), back);
+            if (chosen.isEmpty()) {
+                return;
+            }
+            debtRefund = chosen.get();
+        }
         saleService.edit(editing.invoice().id(), draft.lines(), paid.cash(), paid.electronic(),
                 paid.electronic().signum() > 0 && account != null ? account.id() : null,
-                customer == null ? null : customer.id(), newAccounts);
+                customerId, newAccounts, debtRefund);
         editDone.run();
     }
 

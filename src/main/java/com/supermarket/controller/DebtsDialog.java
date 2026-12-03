@@ -33,6 +33,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -60,6 +61,7 @@ final class DebtsDialog {
     private final Label message = new Label();
     private final Label formTitle = new Label();
     private Debt editing;
+    private Map<Long, BigDecimal> paid = Map.of();
 
     private DebtsDialog(DebtService service, Customer customer) {
         this.service = service;
@@ -77,7 +79,9 @@ final class DebtsDialog {
 
         column("التاريخ", 120, debt -> debt.dateTime().format(DAY));
         column("المبلغ", 100, debt -> DbValues.formatPrice(debt.amount()));
-        column("البيان", 220, debt -> debt.description() == null ? "—" : debt.description());
+        column("البيان", 160, debt -> debt.description() == null ? "—" : debt.description());
+        column("المسدد منه", 100, debt -> paid.containsKey(debt.id())
+                ? DbValues.formatPrice(paid.get(debt.id())) : "—");
         column("المصدر", 100, debt -> debt.invoiceId() == null ? "دين مباشر" : "فاتورة");
         table.setPrefHeight(180);
 
@@ -132,7 +136,17 @@ final class DebtsDialog {
 
         HBox dates = new HBox(8, new Label("من"), from, new Label("إلى"), to, today, all);
         dates.setAlignment(Pos.CENTER_LEFT);
-        VBox form = new VBox(12, balance, entry, dates, table, new HBox(8, edit, delete));
+        Button collect = new Button("تحصيل دفعة");
+        collect.setOnAction(event -> run(() -> {
+            if (CollectDialog.show(collect, service, customer)) {
+                done("تم تسجيل الدفعة");
+            }
+        }));
+        balance.setMaxWidth(Double.MAX_VALUE);
+        HBox header = new HBox(12, balance, collect);
+        header.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(balance, Priority.ALWAYS);
+        VBox form = new VBox(12, header, entry, dates, table, new HBox(8, edit, delete));
         form.setPrefWidth(580);
         dialog.getDialogPane().setContent(form);
         dialog.setOnShown(event -> amount.requestFocus());
@@ -153,7 +167,7 @@ final class DebtsDialog {
             BigDecimal back = service.refundNeeded(editing.id(), value);
             DebtService.RefundBy refundBy = null;
             if (back.signum() > 0) {
-                Optional<DebtService.RefundBy> chosen = askRefund(save, back);
+                Optional<DebtService.RefundBy> chosen = askRefund(save, service.accounts(), back);
                 if (chosen.isEmpty()) {
                     return;
                 }
@@ -187,7 +201,7 @@ final class DebtsDialog {
             BigDecimal back = service.refundNeeded(selected.id(), BigDecimal.ZERO);
             DebtService.RefundBy refundBy = null;
             if (back.signum() > 0) {
-                Optional<DebtService.RefundBy> chosen = askRefund(owner, back);
+                Optional<DebtService.RefundBy> chosen = askRefund(owner, service.accounts(), back);
                 if (chosen.isEmpty()) {
                     return;
                 }
@@ -201,7 +215,7 @@ final class DebtsDialog {
         });
     }
 
-    private Optional<DebtService.RefundBy> askRefund(Node owner, BigDecimal back) throws SQLException {
+    static Optional<DebtService.RefundBy> askRefund(Node owner, List<Account> choices, BigDecimal back) {
         ButtonType yes = new ButtonType("حفظ", ButtonBar.ButtonData.OK_DONE);
         ButtonType no = new ButtonType("تراجع", ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert dialog = Dialogs.alert(owner, Alert.AlertType.NONE, "", yes, no);
@@ -213,7 +227,7 @@ final class DebtsDialog {
         cash.setSelected(true);
         ComboBox<Account> accounts = new ComboBox<>();
         accounts.setPromptText("من أي حساب؟");
-        accounts.getItems().setAll(service.accounts());
+        accounts.getItems().setAll(choices);
         accounts.setConverter(new StringConverter<>() {
             @Override
             public String toString(Account account) {
@@ -268,6 +282,7 @@ final class DebtsDialog {
     private void reload() throws SQLException {
         // The filter narrows the list only; the balance above is always the full balance.
         List<Debt> debts = service.debtsOf(customer.id());
+        paid = service.paidOn(customer.id());
         table.getItems().setAll(debts.stream().filter(debt -> inRange(debt, from.getValue(), to.getValue())).toList());
         table.setPlaceholder(new Label(debts.isEmpty() ? "لا توجد ديون" : "لا توجد ديون في هذا التاريخ"));
         balance.setText(customer.name() + "    الرصيد المطلوب: "

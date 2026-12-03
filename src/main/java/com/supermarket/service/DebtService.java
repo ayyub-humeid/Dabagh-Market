@@ -4,7 +4,7 @@ import com.supermarket.dao.AccountDao;
 import com.supermarket.dao.CustomerDao;
 import com.supermarket.dao.DebtDao;
 import com.supermarket.dao.HistoryDao;
-import com.supermarket.dao.RefundDao;
+import com.supermarket.dao.DebtPaymentDao;
 import com.supermarket.database.DatabaseManager;
 import com.supermarket.model.Account;
 import com.supermarket.model.Customer;
@@ -13,8 +13,9 @@ import com.supermarket.model.History;
 import com.supermarket.model.HistoryAction;
 import com.supermarket.model.PaymentMethod;
 import com.supermarket.model.RecordStatus;
-import com.supermarket.model.Refund;
-import com.supermarket.model.RefundSource;
+import com.supermarket.model.DebtPayment;
+import com.supermarket.model.PaymentStatus;
+import com.supermarket.util.DbValues;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -25,7 +26,9 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Debts typed in directly, without an invoice: old balances and agreed amounts. */
 public class DebtService {
@@ -40,7 +43,7 @@ public class DebtService {
     private final DebtDao debts = new DebtDao();
     private final CustomerDao customerDao = new CustomerDao();
     private final HistoryDao history = new HistoryDao();
-    private final RefundDao refunds = new RefundDao();
+    private final DebtPaymentDao payments = new DebtPaymentDao();
     private final AccountDao accounts = new AccountDao();
     private final CustomerService customers;
 
@@ -118,7 +121,7 @@ public class DebtService {
             history.insert(c, new History(0, "debt", debtId, HistoryAction.EDIT, old.toString(), null, now));
             debts.update(c, new Debt(debtId, old.customerId(), null, amount,
                     date.atTime(old.dateTime().toLocalTime()), clean(description), RecordStatus.ACTIVE));
-            giveBack(c, old, refundBy, now);
+            customers.giveBackExcess(c, old.customerId(), old.id(), refundBy, now);
             return null;
         });
     }
@@ -129,25 +132,59 @@ public class DebtService {
             LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
             history.insert(c, new History(0, "debt", debtId, HistoryAction.DELETE, old.toString(), null, now));
             debts.setStatus(c, debtId, RecordStatus.DELETED);
-            giveBack(c, old, refundBy, now);
+            customers.giveBackExcess(c, old.customerId(), old.id(), refundBy, now);
             return null;
         });
     }
 
-    /** Runs after the change, so a negative balance is exactly what is owed back. */
-    private void giveBack(Connection c, Debt debt, RefundBy refundBy, LocalDateTime now) throws SQLException {
-        BigDecimal refund = customers.balance(c, debt.customerId()).negate();
-        if (refund.signum() <= 0) {
-            return;
+    /** What has been paid against particular debts: debt id to amount. */
+    public Map<Long, BigDecimal> paidOn(long customerId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return paidOn(c, customerId);
         }
-        if (refundBy == null) {
-            throw new BusinessException("يجب تحديد طريقة إرجاع المبلغ للزبون.");
+    }
+
+    private Map<Long, BigDecimal> paidOn(Connection c, long customerId) throws SQLException {
+        Map<Long, BigDecimal> result = new HashMap<>();
+        for (DebtPayment payment : payments.findByCustomer(c, customerId)) {
+            if (payment.status() == PaymentStatus.ACTIVE && payment.debtId() != null) {
+                result.merge(payment.debtId(), payment.amount(), BigDecimal::add);
+            }
         }
-        if (refundBy.method() == PaymentMethod.ELECTRONIC && refundBy.accountId() == null) {
-            throw new BusinessException("اختر الحساب الذي خرج منه المبلغ.");
+        return result;
+    }
+
+    /**
+     * Money received from a customer, against one invoice's debt or, with a null debtId, against the
+     * total balance. Never more than is owed: there is no customer credit.
+     */
+    public void collect(long customerId, Long debtId, BigDecimal amount, PaymentMethod method, Long accountId,
+                        String notes) throws SQLException {
+        if (amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0 || amount.stripTrailingZeros().scale() > 2) {
+            throw new BusinessException("مبلغ الدفعة غير صحيح.");
         }
-        refunds.insert(c, new Refund(0, RefundSource.DEBT, debt.id(), debt.customerId(), refund, refundBy.method(),
-                refundBy.method() == PaymentMethod.ELECTRONIC ? refundBy.accountId() : null, now, null, null));
+        if (method == PaymentMethod.ELECTRONIC && accountId == null) {
+            throw new BusinessException("اختر الحساب الذي وصل إليه المبلغ.");
+        }
+        database.inTransaction(c -> {
+            BigDecimal owed = customers.balance(c, customerId);
+            if (debtId != null) {
+                Debt debt = debts.findById(c, debtId)
+                        .filter(found -> found.status() == RecordStatus.ACTIVE && found.customerId() == customerId
+                                && found.invoiceId() != null)
+                        .orElseThrow(() -> new BusinessException("دين الفاتورة غير موجود."));
+                owed = owed.min(debt.amount().subtract(
+                        paidOn(c, customerId).getOrDefault(debtId, BigDecimal.ZERO)));
+            }
+            if (amount.compareTo(owed) > 0) {
+                throw new BusinessException("المبلغ أكبر من المطلوب (" + DbValues.formatPrice(
+                        owed.max(BigDecimal.ZERO)) + " شيكل).");
+            }
+            payments.insert(c, new DebtPayment(0, customerId, debtId, amount, method,
+                    method == PaymentMethod.ELECTRONIC ? accountId : null,
+                    LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS), null, clean(notes), PaymentStatus.ACTIVE));
+            return null;
+        });
     }
 
     private Debt directDebt(Connection c, long debtId) throws SQLException {

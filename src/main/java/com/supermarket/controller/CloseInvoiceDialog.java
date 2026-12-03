@@ -20,6 +20,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 
 /** Says what cancelling or deleting will do, asks how the refund is paid, then does it. */
@@ -74,9 +75,12 @@ final class CloseInvoiceDialog {
                 .flatMap(p -> accounts.getItems().stream().filter(a -> a.id() == p.accountId()).findFirst())
                 .ifPresent(accounts::setValue);
 
-        if (invoice.held().signum() > 0) {
+        // What was received on the invoice, plus debt payments that no other debt can absorb.
+        BigDecimal back = invoice.held().add(service.excessAfter(invoice.invoice().id(),
+                invoice.invoice().customerId(), BigDecimal.ZERO));
+        if (back.signum() > 0) {
             form.getChildren().addAll(
-                    new Label("يرجع للزبون: " + DbValues.formatPrice(invoice.held()) + " شيكل. طريقة الإرجاع:"),
+                    new Label("يرجع للزبون: " + DbValues.formatPrice(back) + " شيكل. طريقة الإرجاع:"),
                     new HBox(16, cash, electronic), accounts);
         }
         Label error = new Label();

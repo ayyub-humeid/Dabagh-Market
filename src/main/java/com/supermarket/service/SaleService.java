@@ -3,6 +3,7 @@ package com.supermarket.service;
 import com.supermarket.dao.AccountDao;
 import com.supermarket.dao.CustomerDao;
 import com.supermarket.dao.DebtDao;
+import com.supermarket.dao.DebtPaymentDao;
 import com.supermarket.dao.HistoryDao;
 import com.supermarket.dao.InvoiceDao;
 import com.supermarket.dao.InvoicePaymentDao;
@@ -30,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class SaleService {
 
@@ -40,6 +42,7 @@ public class SaleService {
     private final AccountDao accounts = new AccountDao();
     private final CustomerDao customers = new CustomerDao();
     private final DebtDao debts = new DebtDao();
+    private final DebtPaymentDao debtPayments = new DebtPaymentDao();
     private final RefundDao refunds = new RefundDao();
     private final HistoryDao history = new HistoryDao();
 
@@ -140,6 +143,13 @@ public class SaleService {
      */
     public void edit(long invoiceId, List<InvoiceLine> lines, BigDecimal cash, BigDecimal electronic,
                      Long accountId, Long customerId, Map<Long, Long> newAccounts) throws SQLException {
+        edit(invoiceId, lines, cash, electronic, accountId, customerId, newAccounts, null);
+    }
+
+    /** debtRefund says how to return debt payments that the new invoice no longer covers. */
+    public void edit(long invoiceId, List<InvoiceLine> lines, BigDecimal cash, BigDecimal electronic,
+                     Long accountId, Long customerId, Map<Long, Long> newAccounts,
+                     DebtService.RefundBy debtRefund) throws SQLException {
         if (lines.isEmpty()) {
             throw new BusinessException("الفاتورة فارغة.");
         }
@@ -198,7 +208,15 @@ public class SaleService {
                 pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
                 pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             }
+            Debt before = debts.findActiveByInvoice(c, invoiceId).orElse(null);
+            if (before != null && !Objects.equals(customerId, before.customerId())
+                    && paymentsOn(c, before)) {
+                throw new BusinessException("لا يمكن تغيير الزبون بعد تحصيل دفعة على هذه الفاتورة.");
+            }
             updateDebt(c, old, customerId, remaining, now);
+            if (before != null) {
+                customerService.giveBackExcess(c, before.customerId(), before.id(), debtRefund, now);
+            }
             return null;
         });
     }
@@ -229,6 +247,8 @@ public class SaleService {
             Debt debt = debts.findActiveByInvoice(c, invoiceId).orElse(null);
             if (debt != null) {
                 debts.setStatus(c, debt.id(), status);
+                customerService.giveBackExcess(c, debt.customerId(), debt.id(),
+                        new DebtService.RefundBy(refundMethod, accountId), now);
             }
             if (refund.signum() > 0) {
                 refunds.insert(c, new Refund(0, RefundSource.INVOICE, invoiceId, old.customerId(), refund,
@@ -238,6 +258,24 @@ public class SaleService {
             invoices.setStatus(c, invoiceId, status);
             return null;
         });
+    }
+
+    /**
+     * Money to return because of debt payments, if the invoice's debt were to become newRemaining
+     * for customerId (zero and the same customer for a cancel).
+     */
+    public BigDecimal excessAfter(long invoiceId, Long customerId, BigDecimal newRemaining) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            Debt debt = debts.findActiveByInvoice(c, invoiceId).orElse(null);
+            if (debt == null) {
+                return BigDecimal.ZERO;
+            }
+            BigDecimal balance = customerService.balance(c, debt.customerId()).subtract(debt.amount());
+            if (Objects.equals(customerId, debt.customerId())) {
+                balance = balance.add(newRemaining);
+            }
+            return balance.negate().max(BigDecimal.ZERO);
+        }
     }
 
     private Invoice activeInvoice(Connection c, long invoiceId) throws SQLException {
@@ -258,6 +296,11 @@ public class SaleService {
                 .map(Refund::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return received.subtract(returned);
+    }
+
+    private boolean paymentsOn(Connection c, Debt debt) throws SQLException {
+        return debtPayments.findByCustomer(c, debt.customerId()).stream()
+                .anyMatch(p -> p.status() == PaymentStatus.ACTIVE && Objects.equals(p.debtId(), debt.id()));
     }
 
     private void updateDebt(Connection c, Invoice old, Long customerId, BigDecimal remaining, LocalDateTime now)

@@ -8,6 +8,7 @@ import com.supermarket.database.DatabaseManager;
 import com.supermarket.model.Customer;
 import com.supermarket.model.Debt;
 import com.supermarket.model.DebtPayment;
+import com.supermarket.model.PaymentMethod;
 import com.supermarket.model.PaymentStatus;
 import com.supermarket.model.RecordStatus;
 import com.supermarket.model.Refund;
@@ -16,6 +17,7 @@ import com.supermarket.model.RefundSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -97,6 +99,27 @@ public class CustomerService {
                 .map(Refund::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return owed.subtract(paid).add(returned);
+    }
+
+    /**
+     * Run after a debt was lowered or removed. If the customer has now paid more than all their
+     * debts, the difference is returned and recorded as money out; otherwise payments already made
+     * simply count against the other debts.
+     */
+    void giveBackExcess(Connection c, long customerId, long debtId, DebtService.RefundBy by, LocalDateTime now)
+            throws SQLException {
+        BigDecimal excess = balance(c, customerId).negate();
+        if (excess.signum() <= 0) {
+            return;
+        }
+        if (by == null || by.method() == null) {
+            throw new BusinessException("يجب تحديد طريقة إرجاع المبلغ للزبون.");
+        }
+        if (by.method() == PaymentMethod.ELECTRONIC && by.accountId() == null) {
+            throw new BusinessException("اختر الحساب الذي خرج منه المبلغ.");
+        }
+        refunds.insert(c, new Refund(0, RefundSource.DEBT, debtId, customerId, excess, by.method(),
+                by.method() == PaymentMethod.ELECTRONIC ? by.accountId() : null, now, null, null));
     }
 
     private Customer valid(Connection c, long id, String name, String phone, String notes) throws SQLException {
