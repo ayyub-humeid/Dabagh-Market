@@ -25,6 +25,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -84,6 +85,7 @@ final class DebtsDialog {
                 ? DbValues.formatPrice(paid.get(debt.id())) : "—");
         column("المصدر", 100, debt -> debt.invoiceId() == null ? "دين مباشر" : "فاتورة");
         table.setPrefHeight(180);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         amount.setPromptText("0.00");
         amount.setPrefWidth(110);
@@ -142,7 +144,6 @@ final class DebtsDialog {
                 done("تم تسجيل الدفعة");
             }
         }));
-        balance.setMaxWidth(Double.MAX_VALUE);
         Button statement = new Button("كشف الحساب");
         statement.getStyleClass().add("secondary");
         statement.setOnAction(event -> {
@@ -150,9 +151,10 @@ final class DebtsDialog {
             // A payment may have been corrected there.
             run(this::reload);
         });
-        HBox header = new HBox(12, balance, statement, collect);
-        header.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(balance, Priority.ALWAYS);
+        // The buttons get their own line, so a long name or balance cannot squeeze them.
+        collect.setMinWidth(Region.USE_PREF_SIZE);
+        statement.setMinWidth(Region.USE_PREF_SIZE);
+        VBox header = new VBox(8, balance, new HBox(8, collect, statement));
         VBox form = new VBox(12, header, entry, dates, table, new HBox(8, edit, delete));
         form.setPrefWidth(580);
         dialog.getDialogPane().setContent(form);
