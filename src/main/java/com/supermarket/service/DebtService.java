@@ -247,6 +247,22 @@ public class DebtService {
         }
     }
 
+    /**
+     * For a payment typed in although no money was received. It stays on record, marked, and the
+     * amount is owed again. Nothing is refunded.
+     */
+    public void correctPayment(long paymentId) throws SQLException {
+        database.inTransaction(c -> {
+            DebtPayment payment = payments.findById(c, paymentId)
+                    .filter(found -> found.status() == PaymentStatus.ACTIVE)
+                    .orElseThrow(() -> new BusinessException("هذه الدفعة غير موجودة أو مصححة من قبل."));
+            history.insert(c, new History(0, "debt_payment", paymentId, HistoryAction.CORRECT,
+                    payment.toString(), null, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)));
+            payments.setStatus(c, paymentId, PaymentStatus.CORRECTED);
+            return null;
+        });
+    }
+
     private static String method(PaymentMethod method, Long accountId, Map<Long, String> accountNames) {
         return method == PaymentMethod.CASH ? "نقدي" : "إلكتروني: " + accountNames.get(accountId);
     }

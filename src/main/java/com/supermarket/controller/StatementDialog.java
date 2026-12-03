@@ -7,6 +7,7 @@ import com.supermarket.util.DbValues;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
@@ -56,11 +57,35 @@ final class StatementDialog {
         table.setPrefSize(820, 340);
         table.setPlaceholder(new Label("لا توجد حركات"));
 
+        Button correct = new Button("تصحيح دفعة خاطئة");
+        correct.getStyleClass().add("danger");
+        correct.setDisable(true);
+        table.getSelectionModel().selectedItemProperty().addListener((property, previous, selected) ->
+                correct.setDisable(selected == null || selected.paymentId() == null || selected.corrected()));
+        correct.setOnAction(event -> correct(correct));
+
         balance.getStyleClass().add("stats");
         error.getStyleClass().addAll("sale-message", "error");
-        dialog.getDialogPane().setContent(new VBox(10, balance, table, error));
+        dialog.getDialogPane().setContent(new VBox(10, balance, table, error, correct));
         reload();
         dialog.showAndWait();
+    }
+
+    private void correct(Node owner) {
+        DebtService.Movement selected = table.getSelectionModel().getSelectedItem();
+        if (!Dialogs.confirm(owner, "للدفعة المسجلة بالخطأ فقط، أي لم يُقبض مالها. يرجع المبلغ "
+                + DbValues.formatPrice(selected.credit()) + " شيكل ديناً على الزبون. متابعة؟", "تصحيح")) {
+            return;
+        }
+        try {
+            service.correctPayment(selected.paymentId());
+            reload();
+        } catch (BusinessException e) {
+            error.setText(e.getMessage());
+        } catch (SQLException e) {
+            e.printStackTrace();
+            error.setText("تعذر الوصول إلى قاعدة البيانات.");
+        }
     }
 
     private void reload() {
