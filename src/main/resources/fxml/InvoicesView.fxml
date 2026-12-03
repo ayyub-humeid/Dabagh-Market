@@ -20,7 +20,7 @@
         <ComboBox fx:id="accountCombo" prefWidth="190" accessibleText="الحساب"/>
     </FlowPane>
 
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="120">
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="180">
         <columns>
             <TableColumn fx:id="numberColumn" text="الرقم" prefWidth="70"/>
             <TableColumn fx:id="dateColumn" text="التاريخ" prefWidth="160" minWidth="150"/>
@@ -32,14 +32,18 @@
         </columns>
     </TableView>
 
+    <Label fx:id="summaryLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"/>
+
     <HBox styleClass="toolbar">
-        <Label fx:id="summaryLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"
-               maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
         <Button fx:id="editButton" text="تعديل الفاتورة" onAction="#editSelected" styleClass="secondary"
-                disable="true" minWidth="-Infinity"/>
+                disable="true"/>
+        <Button fx:id="cancelButton" text="إلغاء الفاتورة" onAction="#cancelSelected" styleClass="secondary"
+                disable="true"/>
+        <Button fx:id="deleteButton" text="حذف الفاتورة" onAction="#deleteSelected" styleClass="danger"
+                disable="true"/>
     </HBox>
 
-    <ListView fx:id="details" prefHeight="170" minHeight="110" accessibleText="تفاصيل الفاتورة">
+    <ListView fx:id="details" prefHeight="150" minHeight="70" accessibleText="تفاصيل الفاتورة">
         <placeholder><Label text="اختر فاتورة لعرض تفاصيلها" styleClass="empty-text"/></placeholder>
     </ListView>
 

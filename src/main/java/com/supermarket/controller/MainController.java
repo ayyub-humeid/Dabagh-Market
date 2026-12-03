@@ -165,7 +165,7 @@ public class MainController {
         }
         InvoicesController list = loader.getController();
         Parent listView = (Parent) contentArea.getChildren().getFirst();
-        list.setUp(invoices, id -> editInvoice(id, listView, list));
+        list.setUp(invoices, saleService, id -> editInvoice(id, listView, list));
     }
 
     /** The list stays loaded behind the editor, so its filters are still there afterwards. */

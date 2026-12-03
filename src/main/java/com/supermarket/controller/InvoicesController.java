@@ -9,6 +9,7 @@ import com.supermarket.model.PaymentStatus;
 import com.supermarket.model.RecordStatus;
 import com.supermarket.service.BusinessException;
 import com.supermarket.service.InvoiceService;
+import com.supermarket.service.SaleService;
 import com.supermarket.util.DbValues;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -70,6 +71,11 @@ public class InvoicesController {
     private ListView<String> details;
     @FXML
     private Button editButton;
+    @FXML
+    private Button cancelButton;
+    @FXML
+    private Button deleteButton;
+    private SaleService saleService;
 
     private final ObservableList<InvoiceService.Row> invoices = FXCollections.observableArrayList();
     private final FilteredList<InvoiceService.Row> visible = new FilteredList<>(invoices);
@@ -91,7 +97,10 @@ public class InvoicesController {
         table.setItems(visible);
         table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
         table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> {
-            editButton.setDisable(row == null || row.invoice().status() != RecordStatus.ACTIVE);
+            boolean closed = row == null || row.invoice().status() != RecordStatus.ACTIVE;
+            editButton.setDisable(closed);
+            cancelButton.setDisable(closed);
+            deleteButton.setDisable(closed);
             showDetails(row);
         });
 
@@ -147,8 +156,9 @@ public class InvoicesController {
         customerField.textProperty().addListener((property, previous, text) -> filterCustomer(text));
     }
 
-    void setUp(InvoiceService service, LongConsumer onEdit) {
+    void setUp(InvoiceService service, SaleService saleService, LongConsumer onEdit) {
         this.service = service;
+        this.saleService = saleService;
         this.onEdit = onEdit;
         today();
     }
@@ -176,6 +186,33 @@ public class InvoicesController {
         InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
         if (row != null) {
             onEdit.accept(row.invoice().id());
+        }
+    }
+
+    @FXML
+    private void cancelSelected() {
+        close(RecordStatus.CANCELLED, "إلغاء");
+    }
+
+    @FXML
+    private void deleteSelected() {
+        close(RecordStatus.DELETED, "حذف");
+    }
+
+    private void close(RecordStatus status, String verb) {
+        InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
+        if (row == null) {
+            return;
+        }
+        try {
+            SaleService.Editable invoice = saleService.openForEdit(row.invoice().id());
+            if (CloseInvoiceDialog.confirm(table, saleService, invoice, status, verb)) {
+                load();
+            }
+        } catch (BusinessException e) {
+            Dialogs.error(table, e.getMessage());
+        } catch (SQLException e) {
+            databaseError(e);
         }
     }
 

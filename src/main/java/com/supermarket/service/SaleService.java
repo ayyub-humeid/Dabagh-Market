@@ -218,11 +218,48 @@ public class SaleService {
         });
     }
 
+    /**
+     * Cancels or deletes an invoice, all or nothing: stock returns, its debt is removed and the money
+     * received for it is recorded as refunded. The invoice and its payments are kept.
+     * refundMethod is ignored when nothing was received.
+     */
+    public void close(long invoiceId, RecordStatus status, PaymentMethod refundMethod, Long accountId)
+            throws SQLException {
+        if (status == RecordStatus.ACTIVE) {
+            throw new IllegalArgumentException("close needs CANCELLED or DELETED");
+        }
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            BigDecimal refund = held(c, old);
+            if (refund.signum() > 0 && refundMethod == PaymentMethod.ELECTRONIC && accountId == null) {
+                throw new BusinessException("اختر الحساب الذي خرج منه المبلغ.");
+            }
+            history.insert(c, new History(0, "invoice", invoiceId,
+                    status == RecordStatus.CANCELLED ? HistoryAction.CANCEL : HistoryAction.DELETE,
+                    old.toString(), null, now));
+            for (InvoiceLine line : old.lines()) {
+                products.adjustQuantity(c, line.productId(), line.quantity());
+            }
+            Debt debt = debts.findActiveByInvoice(c, invoiceId).orElse(null);
+            if (debt != null) {
+                debts.setStatus(c, debt.id(), status);
+            }
+            if (refund.signum() > 0) {
+                refunds.insert(c, new Refund(0, RefundSource.INVOICE, invoiceId, old.customerId(), refund,
+                        refundMethod, refundMethod == PaymentMethod.ELECTRONIC ? accountId : null, now, null,
+                        (status == RecordStatus.CANCELLED ? "إلغاء" : "حذف") + " فاتورة رقم " + old.invoiceNumber()));
+            }
+            invoices.setStatus(c, invoiceId, status);
+            return null;
+        });
+    }
+
     private Invoice activeInvoice(Connection c, long invoiceId) throws SQLException {
         Invoice invoice = invoices.findById(c, invoiceId)
                 .orElseThrow(() -> new BusinessException("الفاتورة غير موجودة."));
         if (invoice.status() != RecordStatus.ACTIVE) {
-            throw new BusinessException("لا يمكن تعديل فاتورة ملغاة أو محذوفة.");
+            throw new BusinessException("هذه الفاتورة ملغاة أو محذوفة.");
         }
         return invoice;
     }
