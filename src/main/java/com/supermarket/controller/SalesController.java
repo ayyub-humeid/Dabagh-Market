@@ -42,6 +42,7 @@ import javafx.util.StringConverter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,10 @@ import java.util.function.Consumer;
 public class SalesController {
 
     private static final int MAX_SUGGESTIONS = 8;
+    private static final int QUICK_PRODUCTS = 12;
+    private static final double CARD_WIDTH = 103;
+    // Below this the invoice lines would be squeezed, so the product cards step aside.
+    private static final double MIN_WIDTH_WITH_CARDS = 890;
     private static final double PRICE_WIDTH = 68;
     private static final double QUANTITY_WIDTH = 120;
     private static final double TOTAL_WIDTH = 72;
@@ -57,6 +62,10 @@ public class SalesController {
 
     @FXML
     private BorderPane root;
+    @FXML
+    private VBox quickPanel;
+    @FXML
+    private ListView<List<Product>> quickRows;
     @FXML
     private TextField scanField;
     @FXML
@@ -141,6 +150,20 @@ public class SalesController {
             }
         });
 
+        // A list of card pairs: a ScrollPane does not paint its content in right-to-left.
+        quickRows.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(List<Product> pair, boolean empty) {
+                super.updateItem(pair, empty);
+                setGraphic(empty || pair == null ? null
+                        : new HBox(6, pair.stream().map(SalesController.this::card).toArray(Button[]::new)));
+            }
+        });
+        quickPanel.managedProperty().bind(quickPanel.visibleProperty());
+        // Deferred: a change made in the middle of a layout pass is not laid out.
+        root.widthProperty().addListener((property, previous, width) ->
+                Platform.runLater(() -> quickPanel.setVisible(root.getWidth() >= MIN_WIDTH_WITH_CARDS)));
+
         suggestions.setPlaceholder(new Label("لا يوجد منتج مطابق"));
         suggestions.setFocusTraversable(false);
         suggestions.managedProperty().bind(suggestions.visibleProperty());
@@ -210,7 +233,42 @@ public class SalesController {
         } catch (SQLException e) {
             databaseError(e);
         }
+        refreshQuickProducts();
         focusScan();
+    }
+
+    /** Called again when products, prices or the sales ranking may have changed. */
+    void refreshQuickProducts() {
+        try {
+            List<Product> best = products.mostSold(QUICK_PRODUCTS);
+            List<List<Product>> pairs = new ArrayList<>();
+            for (int i = 0; i < best.size(); i += 2) {
+                pairs.add(best.subList(i, Math.min(i + 2, best.size())));
+            }
+            quickRows.getItems().setAll(pairs);
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+    }
+
+    private Button card(Product product) {
+        Label name = new Label(product.name());
+        name.getStyleClass().add("card-name");
+        name.setWrapText(true);
+        name.setMaxHeight(40);
+        Label price = new Label(DbValues.formatPrice(product.salePrice()) + " شيكل");
+        price.getStyleClass().add("card-price");
+        VBox content = new VBox(2, name, price);
+        content.setAlignment(Pos.CENTER);
+        Button card = new Button(null, content);
+        card.getStyleClass().add("product-card");
+        card.setMinSize(CARD_WIDTH, 70);
+        card.setPrefSize(CARD_WIDTH, 70);
+        card.setMaxSize(CARD_WIDTH, 70);
+        card.setAccessibleText(product.name());
+        card.setFocusTraversable(false);
+        card.setOnAction(event -> addProduct(product));
+        return card;
     }
 
     /** Turns this screen into the editor of a saved invoice. */
@@ -474,6 +532,7 @@ public class SalesController {
             long number = saleService.save(draft.lines(), paid.cash(), paid.electronic(), accountId,
                     debtor == null ? null : debtor.id());
             reset();
+            refreshQuickProducts();
             String done = "تم حفظ الفاتورة رقم " + number + " بمبلغ " + DbValues.formatPrice(total) + " شيكل";
             if (debtor != null) {
                 done += "، دين على " + debtor.name() + ": " + money(debt);

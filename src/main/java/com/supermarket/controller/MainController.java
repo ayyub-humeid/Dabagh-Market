@@ -103,6 +103,8 @@ public class MainController {
         this.customers = customers;
         this.debts = debts;
         applyTheme(settings.loadTheme());
+        // The first page was selected before the services arrived.
+        show((Section) navigation.getSelectedToggle().getUserData());
     }
 
     /** The services behind purchases, suppliers, accounts and expenses. */
@@ -142,6 +144,10 @@ public class MainController {
 
     private void show(Section section) {
         pageTitle.setText(section.title);
+        if (section == Section.DASHBOARD) {
+            showDashboard();
+            return;
+        }
         if (section == Section.SALES) {
             showSales();
             return;
@@ -179,6 +185,16 @@ public class MainController {
         contentArea.getChildren().setAll(placeholder);
     }
 
+    private void showDashboard() {
+        Button newSale = new Button("فاتورة جديدة", Icons.of(Icons.SALES));
+        newSale.getStyleClass().add("quick-action");
+        newSale.setContentDisplay(ContentDisplay.TOP);
+        newSale.setOnAction(event -> navigation.getToggles().stream()
+                .filter(item -> item.getUserData() == Section.SALES)
+                .findFirst().ifPresent(navigation::selectToggle));
+        contentArea.getChildren().setAll(newSale);
+    }
+
     private void showSales() {
         if (salesView == null) {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/SalesView.fxml"));
@@ -192,6 +208,7 @@ public class MainController {
         }
         contentArea.getChildren().setAll(salesView);
         sales.refreshAccounts();
+        sales.refreshQuickProducts();
         sales.focusScan();
     }
 

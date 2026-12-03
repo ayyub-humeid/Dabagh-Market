@@ -410,6 +410,49 @@
     -fx-background-color: rgba(220, 50, 50, 0.30);
 }
 
+/* Quick product cards beside the invoice */
+.quick-list .list-cell, .quick-list .list-cell:selected {
+    -fx-padding: 0 0 6 0;
+}
+
+.button.product-card {
+    -fx-background-color: -app-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 8;
+    -fx-padding: 4 6;
+}
+
+.button.product-card:hover {
+    -fx-background-color: -app-hover;
+    -fx-border-color: -app-primary;
+}
+
+.product-card .card-name {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 13px;
+    -fx-text-alignment: center;
+}
+
+.product-card .card-price {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-text-fill: -app-text-muted;
+}
+
+/* Dashboard */
+.button.quick-action {
+    -fx-font-size: 22px;
+    -fx-padding: 28 48;
+    -fx-background-radius: 10;
+    -fx-graphic-text-gap: 12;
+}
+
+.quick-action .icon {
+    -fx-stroke: white;
+}
+
 /* Totals under a list */
 .stats {
     -fx-font-family: "IBM Plex Sans Arabic";

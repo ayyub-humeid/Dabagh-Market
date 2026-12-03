@@ -41,6 +41,12 @@ public class ProductService {
         }
     }
 
+    public List<Product> mostSold(int limit) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return products.mostSold(c, limit);
+        }
+    }
+
     public void add(String barcode, String name, Long categoryId, BigDecimal purchasePrice,
                     BigDecimal salePrice, BigDecimal quantity, String unit) throws SQLException {
         final String barcodeStr = barcode.strip();

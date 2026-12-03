@@ -59,6 +59,19 @@ public class ProductDao {
                 ProductDao::map, like, like, categoryId, categoryId);
     }
 
+    /** The products on the most active invoices first; never sold ones fill the remaining places by name. */
+    public List<Product> mostSold(Connection c, int limit) throws SQLException {
+        return Sql.list(c, """
+                SELECT p.* FROM product p
+                LEFT JOIN (SELECT l.product_id, COUNT(DISTINCT l.invoice_id) AS times
+                           FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id
+                           WHERE i.status = 'active'
+                           GROUP BY l.product_id) s ON s.product_id = p.id
+                ORDER BY COALESCE(s.times, 0) DESC, p.name
+                LIMIT ?""",
+                ProductDao::map, limit);
+    }
+
     private static Product map(ResultSet row) throws SQLException {
         return new Product(row.getLong("id"), row.getString("barcode"), row.getString("name"),
                 Sql.nullableLong(row, "category_id"),

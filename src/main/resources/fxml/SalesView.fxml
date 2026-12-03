@@ -5,7 +5,7 @@
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns:fx="http://javafx.com/fxml"
-            fx:controller="com.supermarket.controller.SalesController" fx:id="root">
+            fx:controller="com.supermarket.controller.SalesController" fx:id="root" minWidth="0">
 
     <center>
         <VBox spacing="8">
@@ -29,6 +29,17 @@
             </StackPane>
         </VBox>
     </center>
+
+    <left>
+        <VBox fx:id="quickPanel" spacing="6" prefWidth="232" minWidth="232" visible="false">
+            <BorderPane.margin><Insets right="12"/></BorderPane.margin>
+            <Label text="الأكثر مبيعاً" styleClass="summary-caption"/>
+            <ListView fx:id="quickRows" styleClass="sale-list, quick-list" VBox.vgrow="ALWAYS"
+                      focusTraversable="false">
+                <placeholder><Label text="لا توجد منتجات بعد." styleClass="empty-text"/></placeholder>
+            </ListView>
+        </VBox>
+    </left>
 
     <!-- In right-to-left layout, "right" appears on the left side. -->
     <right>

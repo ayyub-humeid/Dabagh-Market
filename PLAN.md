@@ -206,10 +206,11 @@ Forest green primary — professional, calm, associated with money/commerce. Ora
 
 | ID  | Task                  | Description                                                                                | Depends  | Priority |
 | --- | --------------------- | ------------------------------------------------------------------------------------------ | -------- | -------- |
-| T24 | Reports dashboard     | Daily/monthly sales, cash/electronic/credit breakdown. Outstanding debts. Collected debts. | T13, T17 | P0       |
-| T25 | Thermal receipt print | Print invoice to 80mm thermal printer.                                                     | T09      | P1       |
-| T26 | Login screen          | Single owner login with hashed password.                                                   | T04, T05 | P1       |
-| T27 | Backup & restore      | SQLite backup to specified drive. Restore from backup file.                                | T02      | P1       |
+| T24 | Sales dashboard & quick actions | Dashboard with "New Sale" button. Product cards (top 8–12 by frequency or favorites) for fast click-add. Keep barcode input as primary. | T09, T11 | P0 |
+| T25 | Reports dashboard     | Daily/monthly sales, cash/electronic/credit breakdown. Outstanding debts. Collected debts. | T13, T17 | P0       |
+| T26 | Thermal receipt print | Print invoice to 80mm thermal printer.                                                     | T09      | P1       |
+| T27 | Login screen          | Single owner login with hashed password.                                                   | T04, T05 | P1       |
+| T28 | Backup & restore      | SQLite backup to specified drive. Restore from backup file.                                | T02      | P1       |
 
 ---
 
