@@ -1,6 +1,7 @@
 package com.supermarket.controller;
 
 import com.supermarket.model.Account;
+import com.supermarket.model.Customer;
 import com.supermarket.model.InvoiceLine;
 import com.supermarket.model.Product;
 import com.supermarket.service.BusinessException;
@@ -12,6 +13,7 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -27,7 +29,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
@@ -79,9 +80,15 @@ public class SalesController {
     @FXML
     private Button addAccountButton;
     @FXML
-    private VBox mixedBox;
+    private CheckBox creditCheck;
+    @FXML
+    private Button customerButton;
+    @FXML
+    private HBox amounts;
     @FXML
     private TextField cashField;
+    @FXML
+    private TextField electronicField;
     @FXML
     private Label restLabel;
     @FXML
@@ -91,6 +98,7 @@ public class SalesController {
     private final Map<Long, Row> rowsByProduct = new HashMap<>();
     private ProductService products;
     private SaleService saleService;
+    private Customer customer;
 
     /** The widgets of one invoice line. They are updated in place so that a click is never lost. */
     private record Row(HBox box, Label name, TextField price, TextField quantity, Label total) {
@@ -163,11 +171,14 @@ public class SalesController {
             if (selected == null) {
                 method.selectToggle(previous);
             } else {
-                showMethod(selected);
+                showPayment();
             }
         });
         cashField.textProperty().addListener((property, previous, text) -> showRest());
+        electronicField.textProperty().addListener((property, previous, text) -> showRest());
+        creditCheck.selectedProperty().addListener((property, previous, credit) -> showPayment());
         method.selectToggle(cashButton);
+        showCustomer(null);
         refreshTotals();
     }
 
@@ -182,27 +193,92 @@ public class SalesController {
         focusScan();
     }
 
-    private void showMethod(Toggle selected) {
-        boolean usesAccount = selected != cashButton;
-        accountRow.setVisible(usesAccount);
-        accountRow.setManaged(usesAccount);
-        mixedBox.setVisible(selected == mixedButton);
-        mixedBox.setManaged(selected == mixedButton);
+    /** Shows only the boxes the chosen method needs. */
+    private void showPayment() {
+        Toggle selected = method.getSelectedToggle();
+        boolean credit = creditCheck.isSelected();
+        boolean mixed = selected == mixedButton;
+        visible(accountRow, selected != cashButton);
+        visible(customerButton, credit);
+        visible(amounts, credit || mixed);
+        // On credit one box holds what is paid now. A mixed credit sale needs both parts.
+        visible(electronicField, credit && mixed);
+        cashField.setPromptText(!credit || mixed ? "نقدي" : "المدفوع الآن");
         showRest();
     }
 
-    /** In a mixed payment, what is not cash is electronic. */
+    /** Under the boxes: the electronic part of a mixed sale, or the debt of a credit sale. */
     private void showRest() {
         String text = "";
-        if (!cashField.getText().isBlank()) {
-            try {
-                BigDecimal rest = draft.total().subtract(parse(cashField.getText()));
-                text = "إلكتروني: " + rest.setScale(2, RoundingMode.HALF_UP).toPlainString();
-            } catch (BusinessException e) {
-                text = e.getMessage();
+        try {
+            if (creditCheck.isSelected()) {
+                Paid paid = typedPayment();
+                text = "الباقي دين: " + money(draft.total().subtract(paid.cash()).subtract(paid.electronic()));
+            } else if (method.getSelectedToggle() == mixedButton && !cashField.getText().isBlank()) {
+                text = "إلكتروني: " + money(draft.total().subtract(parse(cashField.getText())));
             }
+        } catch (BusinessException e) {
+            text = e.getMessage();
         }
         restLabel.setText(text);
+        visible(restLabel, !text.isEmpty());
+    }
+
+    private record Paid(BigDecimal cash, BigDecimal electronic) {
+    }
+
+    private Paid typedPayment() {
+        Toggle selected = method.getSelectedToggle();
+        BigDecimal total = draft.total();
+        if (!creditCheck.isSelected()) {
+            if (selected == cashButton) {
+                return new Paid(total, BigDecimal.ZERO);
+            }
+            if (selected == electronicButton) {
+                return new Paid(BigDecimal.ZERO, total);
+            }
+            BigDecimal cash = amount(cashField);
+            return new Paid(cash, total.subtract(cash));
+        }
+        if (selected == cashButton) {
+            return new Paid(amount(cashField), BigDecimal.ZERO);
+        }
+        if (selected == electronicButton) {
+            return new Paid(BigDecimal.ZERO, amount(cashField));
+        }
+        return new Paid(amount(cashField), amount(electronicField));
+    }
+
+    /** An empty box means nothing was paid that way. */
+    private static BigDecimal amount(TextField field) {
+        if (field.getText().isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal value = parse(field.getText());
+        if (value.signum() < 0 || value.stripTrailingZeros().scale() > 2) {
+            throw new BusinessException("المبلغ المدفوع غير صحيح.");
+        }
+        return value;
+    }
+
+    private static String money(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static void visible(Region node, boolean show) {
+        node.setVisible(show);
+        node.setManaged(show);
+    }
+
+    @FXML
+    private void chooseCustomer() {
+        CustomerPicker.choose(root, saleService).ifPresent(this::showCustomer);
+        focusScan();
+    }
+
+    private void showCustomer(Customer chosen) {
+        customer = chosen;
+        customerButton.setText(chosen == null ? "اختر الزبون" : CustomerPicker.describe(chosen));
     }
 
     @FXML
@@ -230,21 +306,27 @@ public class SalesController {
         try {
             applyTypedValues();
             BigDecimal total = draft.total();
-            BigDecimal cash = total;
-            if (method.getSelectedToggle() == electronicButton) {
-                cash = BigDecimal.ZERO;
-            } else if (method.getSelectedToggle() == mixedButton) {
-                cash = parse(cashField.getText());
-                if (cash.signum() <= 0 || cash.compareTo(total) >= 0 || cash.stripTrailingZeros().scale() > 2) {
-                    throw new BusinessException("المبلغ النقدي يجب أن يكون أكبر من صفر وأقل من الإجمالي.");
-                }
+            boolean credit = creditCheck.isSelected();
+            Paid paid = typedPayment();
+            BigDecimal debt = total.subtract(paid.cash()).subtract(paid.electronic());
+            if (!credit && method.getSelectedToggle() == mixedButton
+                    && (paid.cash().signum() <= 0 || paid.electronic().signum() <= 0)) {
+                throw new BusinessException("المبلغ النقدي يجب أن يكون أكبر من صفر وأقل من الإجمالي.");
             }
-            BigDecimal electronic = total.subtract(cash);
+            if (credit && debt.signum() <= 0) {
+                throw new BusinessException("المدفوع يغطي الفاتورة. ألغِ خيار البيع بالدين.");
+            }
             Account account = accountCombo.getValue();
-            Long accountId = electronic.signum() > 0 && account != null ? account.id() : null;
-            long number = saleService.save(draft.lines(), cash, electronic, accountId);
+            Long accountId = paid.electronic().signum() > 0 && account != null ? account.id() : null;
+            Customer debtor = credit ? customer : null;
+            long number = saleService.save(draft.lines(), paid.cash(), paid.electronic(), accountId,
+                    debtor == null ? null : debtor.id());
             reset();
-            showMessage("تم حفظ الفاتورة رقم " + number + " بمبلغ " + DbValues.formatPrice(total) + " شيكل", false);
+            String done = "تم حفظ الفاتورة رقم " + number + " بمبلغ " + DbValues.formatPrice(total) + " شيكل";
+            if (debtor != null) {
+                done += "، دين على " + debtor.name() + ": " + money(debt);
+            }
+            showMessage(done, false);
         } catch (BusinessException e) {
             showMessage(e.getMessage(), true);
         } catch (SQLException e) {
@@ -274,6 +356,9 @@ public class SalesController {
         rowsByProduct.clear();
         scanField.clear();
         cashField.clear();
+        electronicField.clear();
+        creditCheck.setSelected(false);
+        showCustomer(null);
         accountCombo.getSelectionModel().clearSelection();
         method.selectToggle(cashButton);
         refreshTotals();

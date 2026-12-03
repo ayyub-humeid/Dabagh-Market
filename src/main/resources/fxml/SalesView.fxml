@@ -31,7 +31,6 @@
             <BorderPane.margin><Insets left="16"/></BorderPane.margin>
             <Label text="الإجمالي (شيكل)" styleClass="summary-caption"/>
             <Label fx:id="totalLabel" styleClass="summary-total"/>
-            <Separator/>
             <Label fx:id="countLabel" styleClass="summary-caption"/>
             <Region VBox.vgrow="ALWAYS"/>
             <HBox styleClass="methods">
@@ -52,10 +51,15 @@
                     <tooltip><Tooltip text="حساب جديد"/></tooltip>
                 </Button>
             </HBox>
-            <VBox fx:id="mixedBox" spacing="4">
-                <TextField fx:id="cashField" promptText="المبلغ النقدي" accessibleText="المبلغ النقدي"/>
-                <Label fx:id="restLabel" styleClass="summary-caption"/>
-            </VBox>
+            <CheckBox fx:id="creditCheck" text="بيع بالدين (كامل أو جزئي)" focusTraversable="false"/>
+            <Button fx:id="customerButton" onAction="#chooseCustomer" maxWidth="Infinity" styleClass="secondary"
+                    focusTraversable="false"/>
+            <HBox fx:id="amounts" spacing="6">
+                <TextField fx:id="cashField" prefWidth="10" HBox.hgrow="ALWAYS" accessibleText="المبلغ النقدي"/>
+                <TextField fx:id="electronicField" promptText="إلكتروني" prefWidth="10" HBox.hgrow="ALWAYS"
+                           accessibleText="المبلغ الإلكتروني"/>
+            </HBox>
+            <Label fx:id="restLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"/>
             <Button fx:id="saveButton" text="حفظ الفاتورة (F9)" onAction="#save" maxWidth="Infinity"
                     styleClass="pay-button" focusTraversable="false"/>
             <Button fx:id="clearButton" text="تفريغ الفاتورة" onAction="#clearInvoice" maxWidth="Infinity"

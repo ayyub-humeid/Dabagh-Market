@@ -47,7 +47,7 @@ final class Dialogs {
                 .map(button -> new NewAccount(name.getText(), holder.getText()));
     }
 
-    private static Alert alert(Node owner, Alert.AlertType type, String message, ButtonType... buttons) {
+    static Alert alert(Node owner, Alert.AlertType type, String message, ButtonType... buttons) {
         Alert alert = new Alert(type, message, buttons);
         alert.initOwner(owner.getScene().getWindow());
         alert.setTitle("السوبرماركت");

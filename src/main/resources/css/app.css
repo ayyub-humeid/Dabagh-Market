@@ -373,3 +373,26 @@
     -fx-background-color: -app-primary;
     -fx-text-fill: white;
 }
+
+/* The payment panel must fit the smallest window. */
+.sale-summary {
+    -fx-padding: 12 16;
+    -fx-spacing: 6;
+}
+
+.sale-summary .text-field, .sale-summary .button.secondary {
+    -fx-padding: 4 8;
+}
+
+.sale-summary .button.icon-button {
+    -fx-padding: 5;
+}
+
+.sale-summary .button.pay-button {
+    -fx-padding: 9;
+}
+
+.check-box {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 13px;
+}
