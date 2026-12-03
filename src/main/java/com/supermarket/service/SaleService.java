@@ -3,19 +3,25 @@ package com.supermarket.service;
 import com.supermarket.dao.AccountDao;
 import com.supermarket.dao.CustomerDao;
 import com.supermarket.dao.DebtDao;
+import com.supermarket.dao.HistoryDao;
 import com.supermarket.dao.InvoiceDao;
 import com.supermarket.dao.InvoicePaymentDao;
 import com.supermarket.dao.ProductDao;
+import com.supermarket.dao.RefundDao;
 import com.supermarket.database.DatabaseManager;
 import com.supermarket.model.Account;
 import com.supermarket.model.Customer;
 import com.supermarket.model.Debt;
+import com.supermarket.model.History;
+import com.supermarket.model.HistoryAction;
 import com.supermarket.model.Invoice;
 import com.supermarket.model.InvoiceLine;
 import com.supermarket.model.InvoicePayment;
 import com.supermarket.model.PaymentMethod;
 import com.supermarket.model.PaymentStatus;
 import com.supermarket.model.RecordStatus;
+import com.supermarket.model.Refund;
+import com.supermarket.model.RefundSource;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -23,6 +29,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public class SaleService {
@@ -34,6 +41,12 @@ public class SaleService {
     private final AccountDao accounts = new AccountDao();
     private final CustomerDao customers = new CustomerDao();
     private final DebtDao debts = new DebtDao();
+    private final RefundDao refunds = new RefundDao();
+    private final HistoryDao history = new HistoryDao();
+
+    /** A saved invoice opened for editing. "held" is what was received for it, minus refunds. */
+    public record Editable(Invoice invoice, Customer customer, BigDecimal held) {
+    }
 
     public SaleService(DatabaseManager database) {
         this.database = database;
@@ -114,13 +127,7 @@ public class SaleService {
             long number = invoices.nextNumber(c);
             long invoiceId = invoices.insert(c, new Invoice(0, number, now, customerId, total, paid,
                     remaining, RecordStatus.ACTIVE, null, List.of(), List.of()));
-            for (InvoiceLine line : lines) {
-                if (products.findById(c, line.productId()).isEmpty()) {
-                    throw new BusinessException("المنتج \"" + line.productName() + "\" لم يعد موجوداً.");
-                }
-                invoices.insertLine(c, invoiceId, line);
-                products.adjustQuantity(c, line.productId(), line.quantity().negate());
-            }
+            addLines(c, invoiceId, lines);
             pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
             pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             if (remaining.signum() > 0) {
@@ -129,6 +136,132 @@ public class SaleService {
             }
             return number;
         });
+    }
+
+    public Editable openForEdit(long invoiceId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            Invoice invoice = activeInvoice(c, invoiceId);
+            Customer customer = invoice.customerId() == null ? null
+                    : customers.findById(c, invoice.customerId()).orElse(null);
+            return new Editable(invoice, customer, held(c, invoice));
+        }
+    }
+
+    /**
+     * Replaces an invoice's contents, all or nothing. If the new total is below what was received,
+     * cash/electronic is the refund given back. Otherwise it is money received now, and what is
+     * still unpaid becomes the customer's debt. newAccounts moves earlier electronic payments
+     * (payment id to account id) to the account the money really went to.
+     */
+    public void edit(long invoiceId, List<InvoiceLine> lines, BigDecimal cash, BigDecimal electronic,
+                     Long accountId, Long customerId, Map<Long, Long> newAccounts) throws SQLException {
+        if (lines.isEmpty()) {
+            throw new BusinessException("الفاتورة فارغة.");
+        }
+        if (cash.signum() < 0 || electronic.signum() < 0) {
+            throw new BusinessException("المبلغ غير صحيح.");
+        }
+        if (electronic.signum() > 0 && accountId == null) {
+            throw new BusinessException("اختر الحساب.");
+        }
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            BigDecimal total = lines.stream().map(InvoiceLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal held = held(c, old);
+            BigDecimal moved = cash.add(electronic);
+            BigDecimal refund = held.subtract(total).max(BigDecimal.ZERO);
+            BigDecimal paid;
+            if (refund.signum() > 0) {
+                // One refund has one method.
+                if (moved.compareTo(refund) != 0 || cash.signum() > 0 && electronic.signum() > 0) {
+                    throw new BusinessException("المبلغ المرجع يجب أن يساوي الفرق، نقدياً أو إلكترونياً.");
+                }
+                paid = total;
+            } else {
+                paid = held.add(moved);
+                if (paid.compareTo(total) > 0) {
+                    throw new BusinessException("المبلغ المقبوض أكبر من المطلوب.");
+                }
+            }
+            BigDecimal remaining = total.subtract(paid);
+            if (remaining.signum() > 0 && customerId == null) {
+                throw new BusinessException("اختر الزبون لتسجيل الباقي ديناً عليه.");
+            }
+
+            history.insert(c, new History(0, "invoice", invoiceId, HistoryAction.EDIT, old.toString(), null, now));
+            for (InvoicePayment payment : old.payments()) {
+                Long account = newAccounts.get(payment.id());
+                if (account != null && payment.method() == PaymentMethod.ELECTRONIC) {
+                    payments.setAccount(c, payment.id(), account);
+                }
+            }
+            for (InvoiceLine line : old.lines()) {
+                products.adjustQuantity(c, line.productId(), line.quantity());
+            }
+            invoices.deleteLines(c, invoiceId);
+            addLines(c, invoiceId, lines);
+            invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), customerId, total, paid,
+                    remaining, old.status(), old.notes(), List.of(), List.of()));
+
+            if (refund.signum() > 0) {
+                PaymentMethod how = cash.signum() > 0 ? PaymentMethod.CASH : PaymentMethod.ELECTRONIC;
+                refunds.insert(c, new Refund(0, RefundSource.INVOICE, invoiceId, customerId, refund, how,
+                        how == PaymentMethod.ELECTRONIC ? accountId : null, now, null,
+                        "تعديل فاتورة رقم " + old.invoiceNumber()));
+            } else {
+                pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
+                pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
+            }
+            updateDebt(c, old, customerId, remaining, now);
+            return null;
+        });
+    }
+
+    private Invoice activeInvoice(Connection c, long invoiceId) throws SQLException {
+        Invoice invoice = invoices.findById(c, invoiceId)
+                .orElseThrow(() -> new BusinessException("الفاتورة غير موجودة."));
+        if (invoice.status() != RecordStatus.ACTIVE) {
+            throw new BusinessException("لا يمكن تعديل فاتورة ملغاة أو محذوفة.");
+        }
+        return invoice;
+    }
+
+    private BigDecimal held(Connection c, Invoice invoice) throws SQLException {
+        BigDecimal received = invoice.payments().stream()
+                .filter(p -> p.status() == PaymentStatus.ACTIVE)
+                .map(InvoicePayment::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal returned = refunds.findBySource(c, RefundSource.INVOICE, invoice.id()).stream()
+                .map(Refund::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return received.subtract(returned);
+    }
+
+    private void updateDebt(Connection c, Invoice old, Long customerId, BigDecimal remaining, LocalDateTime now)
+            throws SQLException {
+        Debt debt = debts.findActiveByInvoice(c, old.id()).orElse(null);
+        if (remaining.signum() == 0) {
+            if (debt != null) {
+                debts.setStatus(c, debt.id(), RecordStatus.CANCELLED);
+            }
+        } else if (debt == null) {
+            debts.insert(c, new Debt(0, customerId, old.id(), remaining, now,
+                    "فاتورة رقم " + old.invoiceNumber(), RecordStatus.ACTIVE));
+        } else {
+            debts.update(c, new Debt(debt.id(), customerId, old.id(), remaining, debt.dateTime(),
+                    debt.description(), debt.status()));
+        }
+    }
+
+    private void addLines(Connection c, long invoiceId, List<InvoiceLine> lines) throws SQLException {
+        for (InvoiceLine line : lines) {
+            if (products.findById(c, line.productId()).isEmpty()) {
+                throw new BusinessException("المنتج \"" + line.productName() + "\" لم يعد موجوداً.");
+            }
+            invoices.insertLine(c, invoiceId, line);
+            products.adjustQuantity(c, line.productId(), line.quantity().negate());
+        }
     }
 
     private void pay(Connection c, long invoiceId, BigDecimal amount, PaymentMethod method, Long accountId,

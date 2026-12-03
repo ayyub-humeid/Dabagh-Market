@@ -15,6 +15,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -30,6 +31,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.function.Function;
+import java.util.function.LongConsumer;
 
 public class InvoicesController {
 
@@ -64,10 +66,13 @@ public class InvoicesController {
     private Label summaryLabel;
     @FXML
     private ListView<String> details;
+    @FXML
+    private Button editButton;
 
     private final ObservableList<InvoiceService.Row> invoices = FXCollections.observableArrayList();
     private final FilteredList<InvoiceService.Row> visible = new FilteredList<>(invoices);
     private InvoiceService service;
+    private LongConsumer onEdit;
     // Changing both dates from a button should load once, not twice.
     private boolean settingDates;
 
@@ -83,7 +88,10 @@ public class InvoicesController {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setItems(visible);
         table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
-        table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> showDetails(row));
+        table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> {
+            editButton.setDisable(row == null || row.invoice().status() != RecordStatus.ACTIVE);
+            showDetails(row);
+        });
 
         statusCombo.getItems().add("كل الحالات");
         for (RecordStatus status : RecordStatus.values()) {
@@ -120,8 +128,9 @@ public class InvoicesController {
         customerField.textProperty().addListener((property, previous, text) -> filterCustomer(text));
     }
 
-    void setUp(InvoiceService service) {
+    void setUp(InvoiceService service, LongConsumer onEdit) {
         this.service = service;
+        this.onEdit = onEdit;
         today();
     }
 
@@ -143,7 +152,15 @@ public class InvoicesController {
         load();
     }
 
-    private void load() {
+    @FXML
+    private void editSelected() {
+        InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
+        if (row != null) {
+            onEdit.accept(row.invoice().id());
+        }
+    }
+
+    void load() {
         if (service == null) {
             return;
         }

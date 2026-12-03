@@ -25,6 +25,11 @@ public class InvoicePaymentDao {
         Sql.executeOne(c, "UPDATE invoice_payment SET status = ? WHERE id = ?", status.dbValue(), id);
     }
 
+    /** For electronic payments only: the table refuses an account on cash. */
+    public void setAccount(Connection c, long id, long accountId) throws SQLException {
+        Sql.executeOne(c, "UPDATE invoice_payment SET account_id = ? WHERE id = ?", accountId, id);
+    }
+
     /** Includes corrected payments; check the status before summing. */
     public List<InvoicePayment> findByInvoice(Connection c, long invoiceId) throws SQLException {
         return Sql.list(c, "SELECT * FROM invoice_payment WHERE invoice_id = ? ORDER BY date_time, id",

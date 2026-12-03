@@ -57,6 +57,12 @@ public class SaleDraft {
         return changed;
     }
 
+    /** Starts from a saved invoice, keeping the prices it was sold at. */
+    public void load(List<InvoiceLine> saved) {
+        lines.clear();
+        lines.addAll(saved);
+    }
+
     public void remove(long productId) {
         lines.remove(indexOf(productId));
     }

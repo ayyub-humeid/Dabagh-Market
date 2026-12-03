@@ -1,5 +1,6 @@
 package com.supermarket.controller;
 
+import com.supermarket.service.BusinessException;
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.InvoiceService;
 import com.supermarket.service.ProductService;
@@ -162,7 +163,34 @@ public class MainController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        loader.<InvoicesController>getController().setUp(invoices);
+        InvoicesController list = loader.getController();
+        Parent listView = (Parent) contentArea.getChildren().getFirst();
+        list.setUp(invoices, id -> editInvoice(id, listView, list));
+    }
+
+    /** The list stays loaded behind the editor, so its filters are still there afterwards. */
+    private void editInvoice(long invoiceId, Parent listView, InvoicesController list) {
+        try {
+            SaleService.Editable invoice = saleService.openForEdit(invoiceId);
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/SalesView.fxml"));
+            Parent editor = loader.load();
+            SalesController controller = loader.getController();
+            contentArea.getChildren().setAll(editor);
+            pageTitle.setText("تعديل فاتورة");
+            controller.setUp(products, saleService);
+            controller.edit(invoice, () -> {
+                pageTitle.setText(Section.INVOICES.title);
+                contentArea.getChildren().setAll(listView);
+                list.load();
+            });
+        } catch (BusinessException e) {
+            Dialogs.error(contentArea, e.getMessage());
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Dialogs.error(contentArea, "تعذر الوصول إلى قاعدة البيانات.");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void showCategories() {

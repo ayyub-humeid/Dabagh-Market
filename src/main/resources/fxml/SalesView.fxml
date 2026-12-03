@@ -12,7 +12,12 @@
             <TextField fx:id="scanField" styleClass="scan-field"
                        promptText="امسح الباركود أو اكتب اسم المنتج ثم Enter"
                        accessibleText="الباركود أو اسم المنتج"/>
-            <Label fx:id="message" styleClass="sale-message" minHeight="24"/>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label fx:id="message" styleClass="sale-message" minHeight="24" maxWidth="Infinity"
+                       HBox.hgrow="ALWAYS"/>
+                <Button fx:id="transferButton" onAction="#changeTransferAccounts" styleClass="secondary"
+                        visible="false" managed="false" focusTraversable="false" minWidth="-Infinity"/>
+            </HBox>
             <StackPane VBox.vgrow="ALWAYS" alignment="TOP_CENTER">
                 <VBox styleClass="sale-lines">
                     <HBox fx:id="header" styleClass="sale-header"/>
@@ -32,8 +37,9 @@
             <Label text="الإجمالي (شيكل)" styleClass="summary-caption"/>
             <Label fx:id="totalLabel" styleClass="summary-total"/>
             <Label fx:id="countLabel" styleClass="summary-caption"/>
+            <Label fx:id="heldLabel" styleClass="summary-caption" visible="false" managed="false"/>
             <Region VBox.vgrow="ALWAYS"/>
-            <HBox styleClass="methods">
+            <HBox fx:id="methods" styleClass="methods">
                 <ToggleButton fx:id="cashButton" text="نقدي" maxWidth="Infinity" HBox.hgrow="ALWAYS"
                               focusTraversable="false">
                     <toggleGroup><ToggleGroup fx:id="method"/></toggleGroup>

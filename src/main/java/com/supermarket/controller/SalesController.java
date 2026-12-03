@@ -3,6 +3,9 @@ package com.supermarket.controller;
 import com.supermarket.model.Account;
 import com.supermarket.model.Customer;
 import com.supermarket.model.InvoiceLine;
+import com.supermarket.model.InvoicePayment;
+import com.supermarket.model.PaymentMethod;
+import com.supermarket.model.PaymentStatus;
 import com.supermarket.model.Product;
 import com.supermarket.service.BusinessException;
 import com.supermarket.service.ProductService;
@@ -12,6 +15,9 @@ import com.supermarket.util.DbValues;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -29,6 +35,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
@@ -93,12 +100,23 @@ public class SalesController {
     private Label restLabel;
     @FXML
     private Button saveButton;
+    @FXML
+    private HBox methods;
+    @FXML
+    private Label heldLabel;
+    @FXML
+    private Button transferButton;
+    // Earlier electronic payments moved to another account: payment id to account id.
+    private final Map<Long, Long> newAccounts = new HashMap<>();
 
     private final SaleDraft draft = new SaleDraft();
     private final Map<Long, Row> rowsByProduct = new HashMap<>();
     private ProductService products;
     private SaleService saleService;
     private Customer customer;
+    // Null while typing a new sale.
+    private SaleService.Editable editing;
+    private Runnable editDone;
 
     /** The widgets of one invoice line. They are updated in place so that a click is never lost. */
     private record Row(HBox box, Label name, TextField price, TextField quantity, Label total) {
@@ -179,6 +197,7 @@ public class SalesController {
         creditCheck.selectedProperty().addListener((property, previous, credit) -> showPayment());
         method.selectToggle(cashButton);
         showCustomer(null);
+        showPayment();
         refreshTotals();
     }
 
@@ -193,9 +212,118 @@ public class SalesController {
         focusScan();
     }
 
+    /** Turns this screen into the editor of a saved invoice. */
+    void edit(SaleService.Editable invoice, Runnable done) {
+        editing = invoice;
+        editDone = done;
+        draft.load(invoice.invoice().lines());
+        for (InvoiceLine line : draft.lines()) {
+            rowsByProduct.put(line.productId(), createRow(line.productId()));
+            show(line);
+            rows.getItems().add(line.productId());
+        }
+        showCustomer(invoice.customer());
+        visible(creditCheck, false);
+        visible(heldLabel, true);
+        heldLabel.setText("المقبوض سابقاً: " + money(invoice.held()));
+        saveButton.setText("حفظ التعديل (F9)");
+        clearButton.setText("إلغاء التعديل");
+        showMessage("تعديل الفاتورة رقم " + invoice.invoice().invoiceNumber(), false);
+        refreshTotals();
+        showTransfers();
+    }
+
+    private List<InvoicePayment> transfers() {
+        return editing.invoice().payments().stream()
+                .filter(p -> p.method() == PaymentMethod.ELECTRONIC && p.status() == PaymentStatus.ACTIVE)
+                .toList();
+    }
+
+    private void showTransfers() {
+        List<InvoicePayment> transfers = transfers();
+        visible(transferButton, !transfers.isEmpty());
+        if (transfers.size() == 1) {
+            long id = newAccounts.getOrDefault(transfers.getFirst().id(), transfers.getFirst().accountId());
+            String name = accountCombo.getItems().stream().filter(a -> a.id() == id)
+                    .map(a -> accountCombo.getConverter().toString(a)).findFirst().orElse("");
+            transferButton.setText("حساب التحويل: " + name + " (تغيير)");
+        } else {
+            transferButton.setText("تغيير حسابات التحويل");
+        }
+    }
+
+    @FXML
+    private void changeTransferAccounts() {
+        ButtonType apply = new ButtonType("تم", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType("إلغاء", ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert dialog = Dialogs.alert(root, Alert.AlertType.NONE, "", apply, cancel);
+        VBox form = new VBox(8);
+        form.setPrefWidth(380);
+        Map<Long, ComboBox<Account>> chosen = new HashMap<>();
+        for (InvoicePayment payment : transfers()) {
+            ComboBox<Account> combo = new ComboBox<>();
+            combo.setConverter(accountCombo.getConverter());
+            combo.setMaxWidth(Double.MAX_VALUE);
+            combo.getItems().setAll(accountCombo.getItems());
+            long current = newAccounts.getOrDefault(payment.id(), payment.accountId());
+            combo.getItems().stream().filter(a -> a.id() == current).findFirst().ifPresent(combo::setValue);
+            chosen.put(payment.id(), combo);
+            form.getChildren().addAll(new Label("تحويل " + money(payment.amount()) + " شيكل وصل إلى:"), combo);
+        }
+        Button add = new Button("حساب جديد");
+        add.getStyleClass().add("secondary");
+        add.setOnAction(event -> Dialogs.newAccount(root).ifPresent(entered -> {
+            try {
+                saleService.addAccount(entered.name(), entered.owner());
+                List<Account> all = saleService.accounts();
+                accountCombo.getItems().setAll(all);
+                for (ComboBox<Account> combo : chosen.values()) {
+                    Account kept = combo.getValue();
+                    combo.getItems().setAll(all);
+                    combo.setValue(kept);
+                }
+            } catch (BusinessException e) {
+                showMessage(e.getMessage(), true);
+            } catch (SQLException e) {
+                databaseError(e);
+            }
+        }));
+        form.getChildren().add(add);
+        dialog.getDialogPane().setContent(form);
+        if (dialog.showAndWait().filter(apply::equals).isPresent()) {
+            for (InvoicePayment payment : transfers()) {
+                Account account = chosen.get(payment.id()).getValue();
+                if (account != null && account.id() != payment.accountId()) {
+                    newAccounts.put(payment.id(), account.id());
+                } else {
+                    newAccounts.remove(payment.id());
+                }
+            }
+            showTransfers();
+            showMessage(newAccounts.isEmpty() ? "" : "اضغط حفظ التعديل لتثبيت الحساب الجديد.", false);
+        }
+        focusScan();
+    }
+
+    /** While editing: positive is still to be collected, negative must be given back. */
+    private BigDecimal difference() {
+        return draft.total().subtract(editing.held());
+    }
+
     /** Shows only the boxes the chosen method needs. */
     private void showPayment() {
         Toggle selected = method.getSelectedToggle();
+        if (editing != null) {
+            int due = difference().signum();
+            visible(methods, due != 0);
+            visible(accountRow, due != 0 && selected != cashButton);
+            visible(customerButton, true);
+            visible(amounts, due > 0);
+            visible(electronicField, due > 0 && selected == mixedButton);
+            cashField.setPromptText(selected == mixedButton ? "نقدي" : "المقبوض الآن");
+            showRest();
+            return;
+        }
         boolean credit = creditCheck.isSelected();
         boolean mixed = selected == mixedButton;
         visible(accountRow, selected != cashButton);
@@ -211,7 +339,14 @@ public class SalesController {
     private void showRest() {
         String text = "";
         try {
-            if (creditCheck.isSelected()) {
+            if (editing != null) {
+                if (difference().signum() < 0) {
+                    text = "يرجع للزبون: " + money(difference().negate());
+                } else if (difference().signum() > 0) {
+                    Paid paid = typedPayment();
+                    text = "الباقي دين: " + money(difference().subtract(paid.cash()).subtract(paid.electronic()));
+                }
+            } else if (creditCheck.isSelected()) {
                 Paid paid = typedPayment();
                 text = "الباقي دين: " + money(draft.total().subtract(paid.cash()).subtract(paid.electronic()));
             } else if (method.getSelectedToggle() == mixedButton && !cashField.getText().isBlank()) {
@@ -230,7 +365,19 @@ public class SalesController {
     private Paid typedPayment() {
         Toggle selected = method.getSelectedToggle();
         BigDecimal total = draft.total();
-        if (!creditCheck.isSelected()) {
+        if (editing != null) {
+            BigDecimal due = difference();
+            if (due.signum() == 0) {
+                return new Paid(BigDecimal.ZERO, BigDecimal.ZERO);
+            }
+            if (due.signum() < 0) {
+                if (selected == mixedButton) {
+                    throw new BusinessException("الإرجاع يكون نقدياً أو إلكترونياً.");
+                }
+                return selected == cashButton ? new Paid(due.negate(), BigDecimal.ZERO)
+                        : new Paid(BigDecimal.ZERO, due.negate());
+            }
+        } else if (!creditCheck.isSelected()) {
             if (selected == cashButton) {
                 return new Paid(total, BigDecimal.ZERO);
             }
@@ -305,6 +452,10 @@ public class SalesController {
         }
         try {
             applyTypedValues();
+            if (editing != null) {
+                saveEdit();
+                return;
+            }
             BigDecimal total = draft.total();
             boolean credit = creditCheck.isSelected();
             Paid paid = typedPayment();
@@ -333,6 +484,19 @@ public class SalesController {
             databaseError(e);
         }
         focusScan();
+    }
+
+    private void saveEdit() throws SQLException {
+        Paid paid = typedPayment();
+        if (difference().signum() < 0 && !Dialogs.confirm(root,
+                "سيُسجَّل إرجاع " + money(difference().negate()) + " شيكل للزبون. حفظ التعديل؟", "حفظ")) {
+            return;
+        }
+        Account account = accountCombo.getValue();
+        saleService.edit(editing.invoice().id(), draft.lines(), paid.cash(), paid.electronic(),
+                paid.electronic().signum() > 0 && account != null ? account.id() : null,
+                customer == null ? null : customer.id(), newAccounts);
+        editDone.run();
     }
 
     /** F9 can be pressed while a box still holds a value that was not applied yet. */
@@ -534,6 +698,12 @@ public class SalesController {
 
     @FXML
     private void clearInvoice() {
+        if (editing != null) {
+            if (Dialogs.confirm(root, "الخروج دون حفظ التعديل؟", "خروج")) {
+                editDone.run();
+            }
+            return;
+        }
         if (Dialogs.confirm(root, "تفريغ كل أسطر الفاتورة؟", "تفريغ")) {
             reset();
             showMessage("", false);
@@ -556,9 +726,9 @@ public class SalesController {
         int count = draft.lines().size();
         totalLabel.setText(DbValues.formatPrice(draft.total()));
         countLabel.setText("عدد الأصناف: " + count);
-        clearButton.setDisable(count == 0);
+        clearButton.setDisable(editing == null && count == 0);
         saveButton.setDisable(count == 0);
-        showRest();
+        showPayment();
     }
 
     private InvoiceLine find(long productId) {
