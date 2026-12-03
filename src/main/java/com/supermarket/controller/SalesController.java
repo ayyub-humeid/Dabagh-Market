@@ -765,7 +765,7 @@ public class SalesController {
     }
 
     /** Arabic keyboard digits and decimal marks become the ordinary ones. */
-    private static String normalizeDigits(String text) {
+    static String normalizeDigits(String text) {
         StringBuilder result = new StringBuilder();
         for (char ch : text.strip().toCharArray()) {
             if (ch >= '٠' && ch <= '٩') {

@@ -409,3 +409,14 @@
 .table-cell.status-deleted {
     -fx-background-color: rgba(220, 50, 50, 0.30);
 }
+
+/* Totals under a list */
+.stats {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 17px;
+    -fx-text-fill: -app-text;
+    -fx-padding: 6 12;
+    -fx-background-color: -app-hover;
+    -fx-background-radius: 6;
+}

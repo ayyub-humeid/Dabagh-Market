@@ -2,6 +2,8 @@ package com.supermarket.controller;
 
 import com.supermarket.service.BusinessException;
 import com.supermarket.service.CategoryService;
+import com.supermarket.service.CustomerService;
+import com.supermarket.service.DebtService;
 import com.supermarket.service.InvoiceService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
@@ -47,6 +49,8 @@ public class MainController {
     private ProductService products;
     private SaleService saleService;
     private InvoiceService invoices;
+    private CustomerService customers;
+    private DebtService debts;
     private Theme theme;
     // Kept while the app runs, so an unfinished invoice survives a visit to another section.
     private Parent salesView;
@@ -81,12 +85,15 @@ public class MainController {
 
     /** Call once, after the view is placed in a scene. */
     public void setUp(SettingsService settings, CategoryService categories, ProductService products,
-                      SaleService saleService, InvoiceService invoices) throws SQLException {
+                      SaleService saleService, InvoiceService invoices,
+                      CustomerService customers, DebtService debts) throws SQLException {
         this.settings = settings;
         this.categories = categories;
         this.products = products;
         this.saleService = saleService;
         this.invoices = invoices;
+        this.customers = customers;
+        this.debts = debts;
         applyTheme(settings.loadTheme());
     }
 
@@ -124,6 +131,10 @@ public class MainController {
         }
         if (section == Section.INVOICES) {
             showInvoices();
+            return;
+        }
+        if (section == Section.CUSTOMERS) {
+            showCustomers();
             return;
         }
         if (section == Section.PRODUCTS) {
@@ -191,6 +202,17 @@ public class MainController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private void showCustomers() {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/CustomersView.fxml"));
+        try {
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        loader.<CustomersController>getController().setUp(customers, debts);
     }
 
     private void showCategories() {

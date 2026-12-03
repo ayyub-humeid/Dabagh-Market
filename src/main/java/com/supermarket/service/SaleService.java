@@ -30,7 +30,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class SaleService {
 
@@ -48,8 +47,11 @@ public class SaleService {
     public record Editable(Invoice invoice, Customer customer, BigDecimal held) {
     }
 
+    private final CustomerService customerService;
+
     public SaleService(DatabaseManager database) {
         this.database = database;
+        this.customerService = new CustomerService(database);
     }
 
     public List<Account> accounts() throws SQLException {
@@ -76,28 +78,11 @@ public class SaleService {
     }
 
     public List<Customer> searchCustomers(String text) throws SQLException {
-        try (Connection c = database.getConnection()) {
-            return customers.search(c, text);
-        }
+        return customerService.search(text);
     }
 
     public Customer addCustomer(String name, String phone) throws SQLException {
-        String customerName = name.strip();
-        String customerPhone = phone.isBlank() ? null : phone.strip();
-        if (customerName.isEmpty()) {
-            throw new BusinessException("اكتب اسم الزبون.");
-        }
-        return database.inTransaction(c -> {
-            // Two identical customers would split one person's debts between two records.
-            boolean taken = customers.search(c, customerName).stream()
-                    .anyMatch(other -> other.name().equals(customerName)
-                            && Objects.equals(other.phone(), customerPhone));
-            if (taken) {
-                throw new BusinessException("هذا الزبون موجود. اختره من القائمة.");
-            }
-            long id = customers.insert(c, new Customer(0, customerName, customerPhone, null));
-            return new Customer(id, customerName, customerPhone, null);
-        });
+        return customerService.add(name, phone, "");
     }
 
     /**

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox fx:id="root" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.supermarket.controller.CustomersController"
+      styleClass="module">
+
+    <HBox styleClass="methods">
+        <ToggleButton fx:id="customersTab" text="الزبائن" onAction="#showCustomers"/>
+        <ToggleButton fx:id="debtsTab" text="قائمة الديون" onAction="#showDebtsList"/>
+    </HBox>
+
+    <VBox fx:id="customersPane" styleClass="module" VBox.vgrow="ALWAYS">
+        <HBox styleClass="toolbar">
+            <TextField fx:id="searchField" promptText="بحث بالاسم أو الهاتف" accessibleText="بحث عن زبون"
+                       HBox.hgrow="ALWAYS"/>
+            <CheckBox fx:id="owingOnly" text="عليهم دين فقط"/>
+        </HBox>
+
+        <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="120">
+            <columns>
+                <TableColumn fx:id="nameColumn" text="الزبون" prefWidth="200"/>
+                <TableColumn fx:id="phoneColumn" text="الهاتف" prefWidth="130"/>
+                <TableColumn fx:id="balanceColumn" text="الرصيد المطلوب" prefWidth="130"/>
+                <TableColumn fx:id="notesColumn" text="ملاحظات" prefWidth="200"/>
+            </columns>
+        </TableView>
+
+
+        <HBox styleClass="toolbar">
+            <Button fx:id="debtsButton" text="إضافة دين / عرض الديون" onAction="#debts"/>
+            <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
+            <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="summaryLabel" styleClass="stats"/>
+        </HBox>
+
+        <VBox spacing="8" styleClass="form-box">
+            <Label fx:id="formTitle" styleClass="label-bold"/>
+            <GridPane hgap="8" vgap="4">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="30"/>
+                    <ColumnConstraints percentWidth="20"/>
+                    <ColumnConstraints percentWidth="30"/>
+                    <ColumnConstraints percentWidth="20"/>
+                </columnConstraints>
+                <Label text="اسم الزبون" GridPane.columnIndex="0"/>
+                <Label text="الهاتف (اختياري)" GridPane.columnIndex="1"/>
+                <Label text="ملاحظات (اختياري)" GridPane.columnIndex="2"/>
+                <TextField fx:id="nameField" accessibleText="اسم الزبون" onAction="#save"
+                           GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <TextField fx:id="phoneField" accessibleText="الهاتف" onAction="#save"
+                           GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                <TextField fx:id="notesField" accessibleText="ملاحظات" onAction="#save"
+                           GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                <HBox styleClass="toolbar" GridPane.columnIndex="3" GridPane.rowIndex="1">
+                    <Button fx:id="saveButton" onAction="#save" minWidth="-Infinity"/>
+                    <Button fx:id="cancelButton" text="إلغاء" onAction="#cancelEdit" styleClass="secondary"
+                            minWidth="-Infinity"/>
+                </HBox>
+            </GridPane>
+        </VBox>
+    </VBox>
+
+</VBox>
