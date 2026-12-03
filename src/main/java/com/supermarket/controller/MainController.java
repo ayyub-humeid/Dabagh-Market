@@ -43,6 +43,9 @@ public class MainController {
     private CategoryService categories;
     private ProductService products;
     private Theme theme;
+    // Kept while the app runs, so an unfinished invoice survives a visit to another section.
+    private Parent salesView;
+    private SalesController sales;
 
     @FXML
     private void initialize() {
@@ -107,6 +110,10 @@ public class MainController {
 
     private void show(Section section) {
         pageTitle.setText(section.title);
+        if (section == Section.SALES) {
+            showSales();
+            return;
+        }
         if (section == Section.PRODUCTS) {
             showProducts();
             return;
@@ -119,6 +126,21 @@ public class MainController {
         placeholder.setContentDisplay(ContentDisplay.TOP);
         placeholder.getStyleClass().add("empty-text");
         contentArea.getChildren().setAll(placeholder);
+    }
+
+    private void showSales() {
+        if (salesView == null) {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/SalesView.fxml"));
+            try {
+                salesView = loader.load();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            sales = loader.getController();
+            sales.setUp(products);
+        }
+        contentArea.getChildren().setAll(salesView);
+        sales.focusScan();
     }
 
     private void showCategories() {
