@@ -4,6 +4,7 @@ import com.supermarket.service.AccountService;
 import com.supermarket.service.BusinessException;
 import com.supermarket.service.ExpenseService;
 import com.supermarket.service.PurchaseService;
+import com.supermarket.service.ReportService;
 import com.supermarket.service.SupplierService;
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.CustomerService;
@@ -59,6 +60,7 @@ public class MainController {
     private SupplierService suppliers;
     private PurchaseService purchases;
     private ExpenseService expenses;
+    private ReportService reports;
     private Theme theme;
     // Kept while the app runs, so an unfinished invoice survives a visit to another section.
     private Parent salesView;
@@ -109,11 +111,12 @@ public class MainController {
 
     /** The services behind purchases, suppliers, accounts and expenses. */
     public void setUpMoney(AccountService accounts, SupplierService suppliers, PurchaseService purchases,
-                           ExpenseService expenses) {
+                           ExpenseService expenses, ReportService reports) {
         this.accounts = accounts;
         this.suppliers = suppliers;
         this.purchases = purchases;
         this.expenses = expenses;
+        this.reports = reports;
     }
 
     @FXML
@@ -173,6 +176,7 @@ public class MainController {
             case SUPPLIERS -> new SuppliersView(suppliers).node();
             case ACCOUNTS -> new AccountsView(accounts).node();
             case EXPENSES -> new ExpensesView(expenses).node();
+            case REPORTS -> new ReportsView(reports).node();
             default -> null;
         };
         if (view != null) {

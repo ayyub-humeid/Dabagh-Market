@@ -453,6 +453,14 @@
     -fx-stroke: white;
 }
 
+/* Reports */
+.report-total {
+    -fx-font-family: "IBM Plex Sans Arabic";
+    -fx-font-weight: bold;
+    -fx-font-size: 24px;
+    -fx-text-fill: -app-text;
+}
+
 /* Totals under a list */
 .stats {
     -fx-font-family: "IBM Plex Sans Arabic";

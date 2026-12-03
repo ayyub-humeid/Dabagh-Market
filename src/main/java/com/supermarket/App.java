@@ -5,6 +5,7 @@ import com.supermarket.database.DatabaseManager;
 import com.supermarket.service.AccountService;
 import com.supermarket.service.ExpenseService;
 import com.supermarket.service.PurchaseService;
+import com.supermarket.service.ReportService;
 import com.supermarket.service.SupplierService;
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.CustomerService;
@@ -43,7 +44,8 @@ public class App extends Application {
         Scene scene = new Scene(root, 1200, 750);
         scene.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         loader.<MainController>getController().setUpMoney(new AccountService(database),
-                new SupplierService(database), new PurchaseService(database), new ExpenseService(database));
+                new SupplierService(database), new PurchaseService(database), new ExpenseService(database),
+                new ReportService(database));
         loader.<MainController>getController().setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
                 new SaleService(database), new InvoiceService(database),
                 new CustomerService(database), new DebtService(database));
