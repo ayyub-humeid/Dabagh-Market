@@ -50,6 +50,10 @@ public class MonthlyExpenseDao {
                 expenseId, templateId, month);
     }
 
+    public void unlink(Connection c, long expenseId) throws SQLException {
+        Sql.execute(c, "DELETE FROM expense_monthly WHERE expense_id = ?", expenseId);
+    }
+
     private static MonthlyExpense map(ResultSet row) throws SQLException {
         return new MonthlyExpense(row.getLong("id"), row.getString("category"),
                 DbValues.fromAgorot(row.getLong("amount_agorot")), row.getInt("day_of_month"),

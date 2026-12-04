@@ -170,6 +170,7 @@ public class ExpenseService {
         database.inTransaction(c -> {
             history.insert(c, new History(0, "expense", id, HistoryAction.DELETE, existing(c, id).toString(), null,
                     LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)));
+            monthly.unlink(c, id);
             expenses.delete(c, id);
             return null;
         });

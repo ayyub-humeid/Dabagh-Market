@@ -27,7 +27,8 @@ public class ExpenseDao {
     }
 
     public Optional<Expense> findById(Connection c, long id) throws SQLException {
-        return Sql.one(c, "SELECT * FROM expense WHERE id = ?", ExpenseDao::map, id);
+        return Sql.one(c, "SELECT e.*, m.template_id AS monthly_template_id FROM expense e "
+                + "LEFT JOIN expense_monthly m ON m.expense_id = e.id WHERE e.id = ?", ExpenseDao::map, id);
     }
 
     /** "from" is inclusive, "to" is exclusive. A null filter is ignored. */
