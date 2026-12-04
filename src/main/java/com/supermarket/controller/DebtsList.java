@@ -86,7 +86,7 @@ final class DebtsList extends VBox {
         });
 
         Button statementBtn = new Button("كشف حساب");
-        statementBtn.getStyleClass().add("secondary");
+        statementBtn.getStyleClass().add("action");
         statementBtn.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
         statementBtn.setOnAction(event -> {
             DebtService.Entry selected = table.getSelectionModel().getSelectedItem();

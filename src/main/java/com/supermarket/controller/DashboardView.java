@@ -101,7 +101,7 @@ final class DashboardView {
 
     private Button action(String text, String icon, Section section) {
         Button button = new Button(text, Icons.of(icon));
-        button.getStyleClass().addAll("secondary", "dash-action");
+        button.getStyleClass().addAll("action", "dash-action");
         button.setMinWidth(Region.USE_PREF_SIZE);
         button.setMaxHeight(Double.MAX_VALUE);
         button.setOnAction(event -> open.accept(section));
@@ -173,7 +173,7 @@ final class DashboardView {
         for (CustomerService.Account debtor : debtors.stream().limit(DEBTORS_SHOWN).toList()) {
             Label amount = new Label(Ui.money(debtor.balance()));
             amount.getStyleClass().add("line-total");
-            Button collect = Ui.button("تحصيل", "secondary", () -> Ui.run(root, () -> {
+            Button collect = Ui.button("تحصيل", "action", () -> Ui.run(root, () -> {
                 if (CollectDialog.show(root, services.debts(), debtor.customer())) {
                     load();
                 }

@@ -41,7 +41,7 @@ final class SuppliersView {
         Ui.column(table, "الهاتف", 130, a -> Ui.text(a.supplier().phone()));
         Ui.column(table, "المطلوب له", 120, a -> Ui.money(a.owed()));
         Ui.column(table, "ملاحظات", 180, a -> Ui.text(a.supplier().notes()));
-        Button statement = Ui.button("كشف حساب", null, this::statement);
+        Button statement = Ui.button("كشف حساب", "action", this::statement);
         Button edit = Ui.button("تعديل", "secondary", this::edit);
         Button delete = Ui.button("حذف", "danger", this::delete);
         var nothing = table.getSelectionModel().selectedItemProperty().isNull();

@@ -145,7 +145,7 @@ final class DebtsDialog {
             }
         }));
         Button statement = new Button("كشف الحساب");
-        statement.getStyleClass().add("secondary");
+        statement.getStyleClass().add("action");
         statement.setOnAction(event -> {
             StatementDialog.show(statement, service, customer);
             // A payment may have been corrected there.

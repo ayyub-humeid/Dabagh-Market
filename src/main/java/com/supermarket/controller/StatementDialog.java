@@ -87,7 +87,7 @@ final class StatementDialog {
         correct.setDisable(true);
 
         Button showItems = new Button("عرض أصناف الفاتورة");
-        showItems.getStyleClass().add("secondary");
+        showItems.getStyleClass().add("action");
         showItems.setDisable(true);
 
         table.getSelectionModel().selectedItemProperty().addListener((property, previous, selected) -> {

@@ -177,7 +177,7 @@ final class PurchasesView {
         Ui.column(list, "الحالة", 70, r -> r.cancelled() ? "ملغاة" : "فعّالة");
         details.setWrapText(true);
         details.setMinHeight(40);
-        Button pay = Ui.button("تسديد دفعة", null, this::pay);
+        Button pay = Ui.button("تسديد دفعة", "action", this::pay);
         pay.setDisable(true);
         Button change = Ui.button("تعديل", "secondary", this::startEdit);
         Button cancel = Ui.button("إلغاء الفاتورة", "danger", this::cancelPurchase);

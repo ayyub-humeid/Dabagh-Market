@@ -131,7 +131,7 @@ final class ReportsView {
     }
 
     private Button reportBtn(String text, Runnable action) {
-        return Ui.button(text, "secondary", action);
+        return Ui.button(text, "action", action);
     }
 
     private void showTopSellers() {

@@ -36,13 +36,13 @@
 
     <HBox styleClass="toolbar">
         <Button fx:id="printButton" text="طباعة الإيصال" onAction="#printSelected" disable="true"/>
-        <Button fx:id="editButton" text="تعديل الفاتورة" onAction="#editSelected" styleClass="secondary"
+        <Button fx:id="editButton" text="تعديل الفاتورة" onAction="#editSelected" styleClass="action"
                 disable="true"/>
-        <Button fx:id="continueButton" text="متابعة الشراء" onAction="#continueSelected" styleClass="secondary"
+        <Button fx:id="continueButton" text="متابعة الشراء" onAction="#continueSelected" styleClass="action"
                 disable="true"/>
-        <Button fx:id="toggleStateButton" text="جعلها معلقة" onAction="#toggleState" styleClass="secondary"
+        <Button fx:id="toggleStateButton" text="جعلها معلقة" onAction="#toggleState" styleClass="action"
                 disable="true"/>
-        <Button fx:id="cancelButton" text="إلغاء الفاتورة" onAction="#cancelSelected" styleClass="secondary"
+        <Button fx:id="cancelButton" text="إلغاء الفاتورة" onAction="#cancelSelected" styleClass="danger"
                 disable="true"/>
         <Button fx:id="deleteButton" text="حذف الفاتورة" onAction="#deleteSelected" styleClass="danger"
                 disable="true"/>

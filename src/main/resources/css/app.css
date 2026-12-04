@@ -157,6 +157,24 @@
     -fx-border-color: -app-accent;
 }
 
+/* Key actions that are not the screen's save button */
+.button.action {
+    -fx-background-color: -app-accent;
+    -fx-text-fill: -app-on-accent;
+}
+
+.button.action:hover {
+    -fx-background-color: derive(-app-accent, -12%);
+}
+
+.button.action:focus-visible {
+    -fx-border-color: -app-text;
+}
+
+.button.action .icon {
+    -fx-stroke: -app-on-accent;
+}
+
 .button.danger {
     -fx-background-color: -app-danger;
 }

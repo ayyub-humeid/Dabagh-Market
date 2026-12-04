@@ -60,7 +60,7 @@ final class ExpensesView {
 
         Button edit = Ui.button("تعديل", "secondary", this::edit);
         Button delete = Ui.button("حذف", "danger", this::delete);
-        Button monthly = Ui.button("المصاريف الشهرية", "secondary", this::openMonthly);
+        Button monthly = Ui.button("المصاريف الشهرية", "action", this::openMonthly);
         var nothing = table.getSelectionModel().selectedItemProperty().isNull();
         delete.disableProperty().bind(nothing);
         // A monthly expense only changes through its template; editing one here would desync them.
