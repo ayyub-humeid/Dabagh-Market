@@ -257,7 +257,7 @@ public class SalesController {
         cashField.textProperty().addListener((property, previous, text) -> showRest());
         electronicField.textProperty().addListener((property, previous, text) -> showRest());
         creditCheck.selectedProperty().addListener((property, previous, credit) -> showPayment());
-        method.selectToggle(cashButton);
+        method.selectToggle(electronicButton);
         showCustomer(null);
         showPayment();
         refreshTotals();
@@ -824,7 +824,7 @@ public class SalesController {
         creditCheck.setSelected(false);
         showCustomer(null);
         accountCombo.getSelectionModel().clearSelection();
-        method.selectToggle(cashButton);
+        method.selectToggle(electronicButton);
         refreshTotals();
     }
 

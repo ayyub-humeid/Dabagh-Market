@@ -41,7 +41,7 @@ public class SalesDraftService {
     public long createEmpty(int tabOrder, Long targetInvoiceId) throws SQLException {
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         return database.inTransaction(c -> drafts.insert(c, new SalesDraft(0, null, BigDecimal.ZERO,
-                BigDecimal.ZERO, null, "cash", false, targetInvoiceId, tabOrder, now, List.of())));
+                BigDecimal.ZERO, null, "electronic", false, targetInvoiceId, tabOrder, now, List.of())));
     }
 
     /** Replaces the whole draft: header fields and all its lines. */

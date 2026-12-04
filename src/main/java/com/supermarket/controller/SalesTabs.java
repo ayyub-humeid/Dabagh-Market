@@ -81,7 +81,7 @@ final class SalesTabs {
         long id = drafts.createEmpty(pane.getTabs().size(), invoiceId);
         if (receipt != null) {
             drafts.save(id, receipt.customer() == null ? null : receipt.customer().id(), BigDecimal.ZERO,
-                    BigDecimal.ZERO, null, "cash", false, receipt.invoice().lines());
+                    BigDecimal.ZERO, null, "electronic", false, receipt.invoice().lines());
         }
         SalesDraft draft = drafts.find(id).orElseThrow(() -> new BusinessException("تعذر فتح الفاتورة."));
         pane.getSelectionModel().select(addTab(draft));
