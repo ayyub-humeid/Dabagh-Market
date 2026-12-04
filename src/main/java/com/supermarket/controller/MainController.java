@@ -274,7 +274,7 @@ public class MainController {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        loader.<CustomersController>getController().setUp(customers, debts);
+        loader.<CustomersController>getController().setUp(customers, debts, invoices);
     }
 
     private void showCategories() {

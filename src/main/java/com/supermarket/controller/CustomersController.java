@@ -64,7 +64,10 @@ public class CustomersController {
     private Button deleteButton;
     @FXML
     private Button debtsButton;
+    @FXML
+    private Button statementButton;
     private DebtService debtService;
+    private com.supermarket.service.InvoiceService invoiceService;
     @FXML
     private VBox root;
     @FXML
@@ -103,6 +106,9 @@ public class CustomersController {
         editButton.disableProperty().bind(nothingSelected);
         deleteButton.disableProperty().bind(nothingSelected);
         debtsButton.disableProperty().bind(nothingSelected);
+        if (statementButton != null) {
+            statementButton.disableProperty().bind(nothingSelected);
+        }
         table.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 edit();
@@ -117,9 +123,15 @@ public class CustomersController {
     }
 
     void setUp(CustomerService service, DebtService debtService) {
+        setUp(service, debtService, null);
+    }
+
+    void setUp(CustomerService service, DebtService debtService, com.supermarket.service.InvoiceService invoiceService) {
         this.service = service;
         this.debtService = debtService;
-        debtsList = new DebtsList(debtService, customer -> DebtsDialog.show(root, debtService, customer));
+        this.invoiceService = invoiceService;
+        debtsList = new DebtsList(debtService, invoiceService,
+                customer -> DebtsDialog.show(root, debtService, customer));
         VBox.setVgrow(debtsList, Priority.ALWAYS);
         root.getChildren().add(debtsList);
         showCustomers();
@@ -145,6 +157,14 @@ public class CustomersController {
         customersPane.setManaged(!debts);
         debtsList.setVisible(debts);
         debtsList.setManaged(debts);
+    }
+
+    @FXML
+    private void statement() {
+        CustomerService.Account selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) return;
+        StatementDialog.show(table, debtService, invoiceService, selected.customer());
+        run(this::reload);
     }
 
     @FXML

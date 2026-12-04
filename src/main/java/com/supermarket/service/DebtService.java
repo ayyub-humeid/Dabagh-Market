@@ -198,7 +198,7 @@ public class DebtService {
      */
     public record Movement(LocalDateTime dateTime, String type, String details, BigDecimal debit,
                            BigDecimal credit, BigDecimal before, BigDecimal after, Long paymentId,
-                           boolean corrected) {
+                           boolean corrected, Long invoiceId) {
     }
 
     /** The customer's active debts, payments and returned money, oldest first, with running balance. */
@@ -214,7 +214,7 @@ public class DebtService {
                 if (debt.status() == RecordStatus.ACTIVE) {
                     rows.add(new Movement(debt.dateTime(), debt.invoiceId() == null ? "دين مباشر" : "دين فاتورة",
                             debt.description() == null ? "" : debt.description(), debt.amount(), none,
-                            none, none, null, false));
+                            none, none, null, false, debt.invoiceId()));
                 }
             }
             for (DebtPayment p : payments.findByCustomer(c, customerId)) {
@@ -224,13 +224,13 @@ public class DebtService {
                         + (p.notes() == null ? "" : "، " + p.notes());
                 boolean corrected = p.status() == PaymentStatus.CORRECTED;
                 rows.add(new Movement(p.dateTime(), corrected ? "دفعة ملغاة (خطأ)" : "دفعة", details, none,
-                        p.amount(), none, none, p.id(), corrected));
+                        p.amount(), none, none, p.id(), corrected, null));
             }
             for (Refund r : refunds.findByCustomer(c, customerId)) {
                 if (r.sourceType() == RefundSource.DEBT) {
                     rows.add(new Movement(r.dateTime(), "إرجاع للزبون",
                             method(r.method(), r.accountId(), accountNames), r.amount(), none,
-                            none, none, null, false));
+                            none, none, null, false, null));
                 }
             }
             // Stable: at the same second a debt stays ahead of the payment made on it.
@@ -240,7 +240,7 @@ public class DebtService {
             for (Movement m : rows) {
                 BigDecimal after = m.corrected() ? balance : balance.add(m.debit()).subtract(m.credit());
                 result.add(new Movement(m.dateTime(), m.type(), m.details(), m.debit(), m.credit(),
-                        balance, after, m.paymentId(), m.corrected()));
+                        balance, after, m.paymentId(), m.corrected(), m.invoiceId()));
                 balance = after;
             }
             return result;

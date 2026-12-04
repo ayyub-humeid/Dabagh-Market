@@ -31,6 +31,7 @@
 
         <HBox styleClass="toolbar">
             <Button fx:id="debtsButton" text="إضافة دين / عرض الديون" onAction="#debts"/>
+            <Button fx:id="statementButton" text="كشف حساب" onAction="#statement" styleClass="secondary"/>
             <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
             <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
             <Region HBox.hgrow="ALWAYS"/>

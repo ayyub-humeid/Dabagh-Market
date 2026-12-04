@@ -34,8 +34,12 @@ final class DebtsList extends VBox {
     private final TableView<DebtService.Entry> table = new TableView<>();
     private final Label summary = new Label();
 
-    DebtsList(DebtService service, java.util.function.Consumer<Customer> onOpen) {
+    private final com.supermarket.service.InvoiceService invoiceService;
+
+    DebtsList(DebtService service, com.supermarket.service.InvoiceService invoiceService,
+              java.util.function.Consumer<Customer> onOpen) {
         this.service = service;
+        this.invoiceService = invoiceService;
         getStyleClass().add("module");
 
         search.setPromptText("بحث باسم الزبون");
@@ -81,8 +85,19 @@ final class DebtsList extends VBox {
             }
         });
 
+        Button statementBtn = new Button("كشف حساب");
+        statementBtn.getStyleClass().add("secondary");
+        statementBtn.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        statementBtn.setOnAction(event -> {
+            DebtService.Entry selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                StatementDialog.show(statementBtn, service, invoiceService, selected.customer());
+                reload();
+            }
+        });
+
         summary.getStyleClass().add("stats");
-        getChildren().addAll(filters, table, summary, open);
+        getChildren().addAll(filters, table, summary, new HBox(8, open, statementBtn));
     }
 
     void reload() {
