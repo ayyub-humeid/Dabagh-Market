@@ -44,9 +44,10 @@ final class ExpensesView {
         filterCategory.setPrefWidth(200);
         filterCategory.valueProperty().addListener((property, previous, value) -> reload());
         Ui.column(table, "التاريخ", 130, e -> e.dateTime().format(DAY));
-        Ui.column(table, "النوع", 160, Expense::category);
-        Ui.column(table, "المبلغ", 110, e -> Ui.money(e.amount()));
-        Ui.column(table, "ملاحظات", 240, e -> Ui.text(e.notes()));
+        Ui.column(table, "النوع", 150, Expense::category);
+        Ui.column(table, "التصنيف", 70, e -> e.monthlyTemplateId() == null ? "يومي" : "شهري");
+        Ui.column(table, "المبلغ", 100, e -> Ui.money(e.amount()));
+        Ui.column(table, "ملاحظات", 200, e -> Ui.text(e.notes()));
 
         // Typed freely; earlier kinds are offered again.
         category.setEditable(true);
@@ -59,17 +60,29 @@ final class ExpensesView {
 
         Button edit = Ui.button("تعديل", "secondary", this::edit);
         Button delete = Ui.button("حذف", "danger", this::delete);
+        Button monthly = Ui.button("المصاريف الشهرية", "secondary", this::openMonthly);
         var nothing = table.getSelectionModel().selectedItemProperty().isNull();
-        edit.disableProperty().bind(nothing);
         delete.disableProperty().bind(nothing);
+        // A monthly expense only changes through its template; editing one here would desync them.
+        edit.disableProperty().bind(nothing.or(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> {
+                    Expense e = table.getSelectionModel().getSelectedItem();
+                    return e != null && e.monthlyTemplateId() != null;
+                },
+                table.getSelectionModel().selectedItemProperty())));
 
         VBox form = Ui.formBox(formTitle, Ui.row(Ui.labelled("المبلغ (شيكل)", amount),
                 Ui.labelled("النوع", category), Ui.labelled("التاريخ", date),
                 Ui.labelled("ملاحظات (اختياري)", notes)), Ui.row(save, cancel));
-        root = new VBox(8, Ui.period(from, to), filterCategory, table,
+        root = new VBox(8, Ui.row(Ui.period(from, to), Ui.spring(), monthly),
+                filterCategory, table,
                 Ui.row(edit, delete, Ui.spring(), stats), form);
         clear();
         reload();
+    }
+
+    private void openMonthly() {
+        MonthlyExpensesDialog.show(table, service, this::reload);
     }
 
     VBox node() {

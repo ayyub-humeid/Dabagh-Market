@@ -206,6 +206,14 @@ final class DashboardView {
             panel.getChildren().add(alert("علينا للموردين: " + DbValues.formatPrice(sum) + " ₪",
                     "عدد الموردين: " + unpaid.size(), "الموردون", Section.SUPPLIERS));
         }
+        List<ExpenseService.Recurring> dueMonthly = services.expenses().dueNow();
+        if (!dueMonthly.isEmpty()) {
+            BigDecimal sum = dueMonthly.stream().map(r -> r.template().amount()).reduce(Ui.zero(), BigDecimal::add);
+            String names = dueMonthly.stream().limit(3).map(r -> r.template().category())
+                    .collect(Collectors.joining("، "));
+            panel.getChildren().add(alert("مصاريف شهرية مستحقة: " + DbValues.formatPrice(sum) + " ₪",
+                    names + (dueMonthly.size() > 3 ? " وغيرها" : ""), "المصاريف", Section.EXPENSES));
+        }
         if (panel.getChildren().size() == 1) {
             panel.getChildren().add(muted("لا شيء يحتاج انتباهك الآن."));
         }

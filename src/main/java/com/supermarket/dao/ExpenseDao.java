@@ -34,15 +34,17 @@ public class ExpenseDao {
     public List<Expense> search(Connection c, LocalDateTime from, LocalDateTime to, String category)
             throws SQLException {
         return Sql.list(c, """
-                SELECT * FROM expense
-                WHERE (? IS NULL OR date_time >= ?) AND (? IS NULL OR date_time < ?)
-                    AND (? IS NULL OR category = ?)
-                ORDER BY date_time DESC, id DESC""",
+                SELECT e.*, m.template_id AS monthly_template_id FROM expense e
+                LEFT JOIN expense_monthly m ON m.expense_id = e.id
+                WHERE (? IS NULL OR e.date_time >= ?) AND (? IS NULL OR e.date_time < ?)
+                    AND (? IS NULL OR e.category = ?)
+                ORDER BY e.date_time DESC, e.id DESC""",
                 ExpenseDao::map, from, from, to, to, category, category);
     }
 
     private static Expense map(ResultSet row) throws SQLException {
         return new Expense(row.getLong("id"), DbValues.fromAgorot(row.getLong("amount_agorot")),
-                row.getString("category"), DbValues.toDateTime(row.getString("date_time")), row.getString("notes"));
+                row.getString("category"), DbValues.toDateTime(row.getString("date_time")), row.getString("notes"),
+                Sql.nullableLong(row, "monthly_template_id"));
     }
 }

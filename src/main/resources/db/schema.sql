@@ -161,6 +161,23 @@ CREATE TABLE IF NOT EXISTS expense (
     notes TEXT
 );
 
+CREATE TABLE IF NOT EXISTS monthly_expense (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    amount_agorot INTEGER NOT NULL CHECK (amount_agorot > 0),
+    day_of_month INTEGER NOT NULL CHECK (day_of_month BETWEEN 1 AND 28),
+    active INTEGER NOT NULL DEFAULT 1,
+    notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS expense_monthly (
+    expense_id INTEGER PRIMARY KEY REFERENCES expense(id),
+    template_id INTEGER NOT NULL REFERENCES monthly_expense(id),
+    month TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_expense_monthly_template ON expense_monthly(template_id, month);
+
 CREATE TABLE IF NOT EXISTS refund (
     id INTEGER PRIMARY KEY,
     source_type TEXT NOT NULL CHECK (source_type IN ('invoice', 'debt')),

@@ -8,5 +8,7 @@ public record Expense(
         BigDecimal amount,
         String category,
         LocalDateTime dateTime,
-        String notes) {
+        String notes,
+        /** null when this expense was entered directly; the template id if it came from a monthly recurrence. */
+        Long monthlyTemplateId) {
 }
