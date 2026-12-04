@@ -27,6 +27,11 @@
         </columns>
     </TableView>
 
+    <HBox styleClass="toolbar">
+        <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
+        <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
+    </HBox>
+
     <TitledPane text="إضافة / تعديل منتج" collapsible="false">
         <VBox styleClass="form-box" spacing="8">
             <HBox spacing="8">
@@ -51,7 +56,7 @@
             </HBox>
             <HBox spacing="8">
                 <VBox prefWidth="150">
-                    <Label text="سعر الشراء (اختياري)" styleClass="label-bold"/>
+                    <Label text="سعر الشراء" styleClass="label-bold"/>
                     <TextField fx:id="purchaseField" accessibleText="سعر الشراء"/>
                 </VBox>
                 <VBox prefWidth="150">
@@ -65,10 +70,5 @@
             </HBox>
         </VBox>
     </TitledPane>
-
-    <HBox styleClass="toolbar">
-        <Button fx:id="editButton" text="تعديل" onAction="#edit" styleClass="secondary"/>
-        <Button fx:id="deleteButton" text="حذف" onAction="#delete" styleClass="danger"/>
-    </HBox>
 
 </VBox>
