@@ -182,7 +182,7 @@ public class MainController {
             case SUPPLIERS -> new SuppliersView(suppliers).node();
             case ACCOUNTS -> new AccountsView(accounts).node();
             case EXPENSES -> new ExpensesView(expenses).node();
-            case REPORTS -> new ReportsView(reports).node();
+            case REPORTS -> new ReportsView(reports, products, suppliers).node();
             case BACKUP -> new BackupView(backups).node();
             default -> null;
         };

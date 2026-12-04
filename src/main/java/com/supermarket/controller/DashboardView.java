@@ -117,9 +117,6 @@ final class DashboardView {
         BigDecimal cash = sold.cash().add(collected.cash()).subtract(returned.cash()).subtract(supplied.cash());
         BigDecimal electronic = sold.electronic().add(collected.electronic())
                 .subtract(returned.electronic()).subtract(supplied.electronic());
-        BigDecimal spent = services.expenses().search(today, today, null).stream()
-                .map(e -> e.amount())
-                .reduce(Ui.zero(), BigDecimal::add);
 
         Label title = new Label("حساب اليوم");
         title.getStyleClass().add("slip-title");
@@ -132,9 +129,20 @@ final class DashboardView {
         VBox total = new VBox(new Label("صافي النقد اليوم"), net);
         total.setAlignment(Pos.CENTER);
 
+        BigDecimal profitValue = report.netProfit();
+        String profitLabel = "صافي الربح" + (report.profitApproximate() ? " (تقريبي)" : "");
+        Label profitBig = new Label(Ui.money(profitValue) + " ₪");
+        profitBig.getStyleClass().add("slip-total");
+        VBox profitBox = new VBox(new Label(profitLabel), profitBig);
+        profitBox.setAlignment(Pos.CENTER);
+
         VBox paper = new VBox(5, head, rule(),
                 line("المبيعات (" + report.sales().count() + " فاتورة)", report.sales().total()),
                 line("منها دين", report.sales().credit()),
+                line("تكلفة البضاعة المباعة", report.cogs().total()),
+                rule(), profitBox,
+                line("مصاريف يومية", report.expenses().daily()),
+                line("مصاريف شهرية", report.expenses().monthly()),
                 rule(),
                 line("نقد من المبيعات", sold.cash()),
                 line("نقد من تحصيل الديون", collected.cash()),
@@ -142,8 +150,7 @@ final class DashboardView {
                 line("دفعنا للموردين", supplied.cash().negate()),
                 rule(), total,
                 line("منه محجوز لفواتير معلقة", services.reports().pendingCash()), rule(),
-                line("صافي الإلكتروني", electronic),
-                line("مصاريف اليوم (غير مخصومة)", spent));
+                line("صافي الإلكتروني", electronic));
         paper.getStyleClass().add("slip");
         Region torn = new Region();
         torn.getStyleClass().add("slip-edge");
