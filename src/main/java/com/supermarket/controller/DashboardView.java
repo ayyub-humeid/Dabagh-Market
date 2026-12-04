@@ -15,6 +15,7 @@ import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TableView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -29,7 +30,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-/** What the owner needs on opening: today's money, who owes, and what needs attention. */
+/** What the owner needs on opening: today's money, profit by day, who owes, and what needs attention. */
 final class DashboardView {
 
     private static final int DEBTORS_SHOWN = 5;
@@ -73,7 +74,7 @@ final class DashboardView {
         Ui.run(root, () -> {
             LocalDate today = LocalDate.now();
             ReportService.Report report = services.reports().report(today, today);
-            VBox side = new VBox(12, debts(report.debtors()), attention());
+            VBox side = new VBox(12, dailyProfit(), debts(report.debtors()), attention());
             HBox.setHgrow(side, Priority.ALWAYS);
             HBox middle = new HBox(12, slip(report, today), side);
             middle.setAlignment(Pos.TOP_LEFT);
@@ -108,49 +109,40 @@ final class DashboardView {
         return button;
     }
 
-    /** Today's money laid out like a till slip. Expenses carry no payment method, so they stay apart. */
+    /** Today laid out like a till slip. App money leads: it is how most buyers pay. */
     private Region slip(ReportService.Report report, LocalDate today) throws SQLException {
         ReportDao.Split sold = report.invoiceMoney();
         ReportDao.Split collected = report.debtCollections();
         ReportDao.Split returned = report.refunds();
         ReportDao.Split supplied = report.supplierMoney();
         BigDecimal cash = sold.cash().add(collected.cash()).subtract(returned.cash()).subtract(supplied.cash());
-        BigDecimal electronic = sold.electronic().add(collected.electronic())
+        BigDecimal app = sold.electronic().add(collected.electronic())
                 .subtract(returned.electronic()).subtract(supplied.electronic());
 
         Label title = new Label("حساب اليوم");
         title.getStyleClass().add("slip-title");
         Label date = new Label(today.format(DAY));
         date.getStyleClass().add("summary-caption");
-        Label net = new Label(Ui.money(cash) + " ₪");
-        net.getStyleClass().add("slip-total");
         VBox head = new VBox(title, date);
         head.setAlignment(Pos.CENTER);
-        VBox total = new VBox(new Label("صافي النقد اليوم"), net);
-        total.setAlignment(Pos.CENTER);
-
-        BigDecimal profitValue = report.netProfit();
-        String profitLabel = "صافي الربح" + (report.profitApproximate() ? " (تقريبي)" : "");
-        Label profitBig = new Label(Ui.money(profitValue) + " ₪");
-        profitBig.getStyleClass().add("slip-total");
-        VBox profitBox = new VBox(new Label(profitLabel), profitBig);
-        profitBox.setAlignment(Pos.CENTER);
 
         VBox paper = new VBox(5, head, rule(),
+                total("صافي التطبيق اليوم", app),
+                line("من المبيعات", sold.electronic()),
+                line("من تحصيل الديون", collected.electronic()),
+                line("أرجعنا للزبائن", returned.electronic().negate()),
+                line("دفعنا للموردين", supplied.electronic().negate()),
+                line("منه محجوز لفواتير معلقة", services.reports().pendingElectronic()),
+                rule(),
+                total("صافي ربح اليوم" + (report.profitApproximate() ? " (تقريبي)" : ""), report.netProfit()),
                 line("المبيعات (" + report.sales().count() + " فاتورة)", report.sales().total()),
                 line("منها دين", report.sales().credit()),
-                line("تكلفة البضاعة المباعة", report.cogs().total()),
-                rule(), profitBox,
-                line("مصاريف يومية", report.expenses().daily()),
-                line("مصاريف شهرية", report.expenses().monthly()),
+                line("تكلفة البضاعة المباعة", report.cogs().total().negate()),
+                line("مصاريف يومية", report.expenses().daily().negate()),
+                line("مصاريف شهرية", report.expenses().monthly().negate()),
                 rule(),
-                line("نقد من المبيعات", sold.cash()),
-                line("نقد من تحصيل الديون", collected.cash()),
-                line("أرجعنا للزبائن", returned.cash().negate()),
-                line("دفعنا للموردين", supplied.cash().negate()),
-                rule(), total,
-                line("منه محجوز لفواتير معلقة", services.reports().pendingCash()), rule(),
-                line("صافي الإلكتروني", electronic));
+                line("صافي النقد", cash),
+                line("نقد محجوز لفواتير معلقة", services.reports().pendingCash()));
         paper.getStyleClass().add("slip");
         Region torn = new Region();
         torn.getStyleClass().add("slip-edge");
@@ -159,6 +151,37 @@ final class DashboardView {
         slip.setPrefWidth(290);
         slip.setMaxWidth(290);
         return slip;
+    }
+
+    private static Region total(String name, BigDecimal amount) {
+        Label value = new Label(Ui.money(amount) + " ₪");
+        value.getStyleClass().add("slip-total");
+        if (amount.signum() < 0) {
+            value.getStyleClass().add("loss");
+        }
+        value.setNodeOrientation(javafx.geometry.NodeOrientation.LEFT_TO_RIGHT);
+        VBox box = new VBox(new Label(name), value);
+        box.setAlignment(Pos.CENTER);
+        return box;
+    }
+
+    private Region dailyProfit() throws SQLException {
+        TableView<ReportDao.Day> table = Ui.table("لا توجد مبيعات أو مصاريف بعد");
+        table.getStyleClass().add("daily-profit");
+        Ui.column(table, "اليوم", 130, d -> d.date() + (d.approximate() ? " *" : ""));
+        Ui.column(table, "المبيعات", 90, d -> Ui.money(d.sales()));
+        Ui.column(table, "التكلفة", 90, d -> Ui.money(d.cost()));
+        Ui.column(table, "المصاريف", 90, d -> Ui.money(d.expenses()));
+        Ui.column(table, "صافي الربح", 100, d -> (d.profit().signum() < 0 ? "خسارة " : "")
+                + Ui.money(d.profit().abs()));
+        table.getItems().setAll(services.reports().days());
+        table.setPrefHeight(260);
+        VBox panel = panel(heading("صافي الربح لكل يوم"));
+        panel.getChildren().add(table);
+        if (table.getItems().stream().anyMatch(ReportDao.Day::approximate)) {
+            panel.getChildren().add(muted("* ربح تقريبي: تكلفة بعض الأصناف غير مسجلة وقت البيع."));
+        }
+        return panel;
     }
 
     private Region debts(List<CustomerService.Account> debtors) {

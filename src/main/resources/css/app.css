@@ -509,6 +509,10 @@
     -fx-text-fill: -app-primary;
 }
 
+.slip-total.loss {
+    -fx-text-fill: -app-danger;
+}
+
 .dash-panel {
     -fx-background-color: -app-surface;
     -fx-background-radius: 8;

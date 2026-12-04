@@ -177,6 +177,40 @@ public class ReportDao {
                 from, from, to, to, limit);
     }
 
+    /** One calendar day: net profit is sales less cost of goods less expenses. */
+    public record Day(String date, BigDecimal sales, BigDecimal cost, BigDecimal expenses, boolean approximate) {
+        public BigDecimal profit() {
+            return sales.subtract(cost).subtract(expenses);
+        }
+    }
+
+    /** Every day that had a completed sale or an expense, newest first. */
+    public java.util.List<Day> days(Connection c) throws SQLException {
+        return Sql.list(c, """
+                SELECT day, SUM(sales) AS sales, SUM(cost) AS cost, SUM(spent) AS spent, MAX(approx) AS approx
+                FROM (
+                    SELECT substr(date_time, 1, 10) AS day, total_agorot AS sales, 0 AS cost, 0 AS spent, 0 AS approx
+                    FROM invoice WHERE status = 'active' AND\s""" + NOT_PENDING + """
+
+                    UNION ALL
+                    SELECT substr(i.date_time, 1, 10), 0,
+                           l.quantity_milli / 1000.0 * COALESCE(ic.purchase_price_agorot, p.purchase_price_agorot), 0,
+                           (ic.purchase_price_agorot IS NULL OR p.purchase_price_agorot = 0)
+                    FROM invoice_line l
+                    JOIN invoice i ON i.id = l.invoice_id
+                    JOIN product p ON p.id = l.product_id
+                    LEFT JOIN invoice_cost ic ON ic.invoice_id = l.invoice_id AND ic.product_id = l.product_id
+                    WHERE i.status = 'active' AND\s""" + NOT_PENDING_I + """
+
+                    UNION ALL
+                    SELECT substr(date_time, 1, 10), 0, 0, amount_agorot, 0 FROM expense
+                )
+                GROUP BY day ORDER BY day DESC""",
+                row -> new Day(row.getString("day"), DbValues.fromAgorot(row.getLong("sales")),
+                        DbValues.fromAgorot(Math.round(row.getDouble("cost"))),
+                        DbValues.fromAgorot(row.getLong("spent")), row.getInt("approx") > 0));
+    }
+
     private Split split(Connection c, String rows, Object... values) throws SQLException {
         return Sql.one(c, "SELECT SUM(CASE WHEN method = 'cash' THEN amount ELSE 0 END) AS cash, "
                         + "SUM(CASE WHEN method = 'electronic' THEN amount ELSE 0 END) AS electronic FROM (" + rows + ")",

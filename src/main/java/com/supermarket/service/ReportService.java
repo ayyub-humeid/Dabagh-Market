@@ -58,6 +58,19 @@ public class ReportService {
         }
     }
 
+    public List<ReportDao.Day> days() throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return reports.days(c);
+        }
+    }
+
+    /** App money received that belongs to pending invoices. */
+    public java.math.BigDecimal pendingElectronic() throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return new com.supermarket.dao.InvoicePendingDao().held(c, "electronic");
+        }
+    }
+
     /** Cash now in the drawer that belongs to pending invoices. */
     public java.math.BigDecimal pendingCash() throws SQLException {
         try (Connection c = database.getConnection()) {

@@ -16,3 +16,7 @@
     -app-sidebar-text: #D3E4DA;
     -app-sidebar-hover: #255640;
 }
+
+.slip-total {
+    -fx-text-fill: -app-success;
+}
