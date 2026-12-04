@@ -16,6 +16,7 @@ import com.supermarket.service.InvoiceService;
 import com.supermarket.service.LoginService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
+import com.supermarket.service.SalesDraftService;
 import com.supermarket.service.SettingsService;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -71,7 +72,7 @@ public class App extends Application {
                     new BackupService(database));
             main.setUp(new SettingsService(database), new CategoryService(database), new ProductService(database),
                     new SaleService(database), new InvoiceService(database), new CustomerService(database),
-                    new DebtService(database));
+                    new DebtService(database), new SalesDraftService(database));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (SQLException e) {

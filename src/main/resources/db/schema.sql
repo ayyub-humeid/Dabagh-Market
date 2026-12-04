@@ -161,6 +161,42 @@ CREATE TABLE IF NOT EXISTS expense (
     notes TEXT
 );
 
+-- A pending invoice is stored normally but marked here, so reports can exclude it from sales.
+-- Its lines, payments and existence stay; only its "completeness" changes.
+CREATE TABLE IF NOT EXISTS invoice_pending (
+    invoice_id INTEGER PRIMARY KEY REFERENCES invoice(id),
+    marked_at TEXT NOT NULL
+);
+
+-- An in-progress tab on the sales screen, kept across restarts. target_invoice_id points at the
+-- pending invoice this tab continues, or is null for a brand new basket.
+CREATE TABLE IF NOT EXISTS sales_draft (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER REFERENCES customer(id),
+    cash_agorot INTEGER NOT NULL DEFAULT 0,
+    electronic_agorot INTEGER NOT NULL DEFAULT 0,
+    account_id INTEGER REFERENCES account(id),
+    payment_method TEXT NOT NULL DEFAULT 'cash' CHECK (payment_method IN ('cash', 'electronic', 'mixed')),
+    credit_mode INTEGER NOT NULL DEFAULT 0 CHECK (credit_mode IN (0, 1)),
+    target_invoice_id INTEGER REFERENCES invoice(id),
+    tab_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sales_draft_line (
+    id INTEGER PRIMARY KEY,
+    draft_id INTEGER NOT NULL REFERENCES sales_draft(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES product(id),
+    product_name TEXT NOT NULL,
+    quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+    unit TEXT NOT NULL,
+    unit_price_agorot INTEGER NOT NULL CHECK (unit_price_agorot >= 0),
+    line_total_agorot INTEGER NOT NULL CHECK (line_total_agorot >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sales_draft_line_draft ON sales_draft_line(draft_id);
+CREATE INDEX IF NOT EXISTS idx_sales_draft_target ON sales_draft(target_invoice_id);
+
 CREATE TABLE IF NOT EXISTS monthly_expense (
     id INTEGER PRIMARY KEY,
     category TEXT NOT NULL,

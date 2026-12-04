@@ -20,28 +20,34 @@ public class ReportDao {
     }
 
     private static final String IN_PERIOD = "(? IS NULL OR %1$s >= ?) AND (? IS NULL OR %1$s < ?)";
+    private static final String NOT_PENDING = "id NOT IN (SELECT invoice_id FROM invoice_pending)";
+    private static final String NOT_PENDING_I = "i.id NOT IN (SELECT invoice_id FROM invoice_pending)";
 
-    /** Active invoices dated in the period. */
+    /** Completed active invoices dated in the period. Pending ones are excluded. */
     public Sales sales(Connection c, LocalDateTime from, LocalDateTime to) throws SQLException {
         return Sql.one(c, """
-                SELECT COUNT(*) AS n, SUM(total_agorot) AS total, SUM(remaining_agorot) AS credit
-                FROM invoice WHERE status = 'active' AND\s""" + IN_PERIOD.formatted("date_time"),
+                SELECT COUNT(*) AS n, COALESCE(SUM(total_agorot), 0) AS total,
+                       COALESCE(SUM(remaining_agorot), 0) AS credit
+                FROM invoice WHERE status = 'active' AND\s""" + NOT_PENDING + " AND "
+                        + IN_PERIOD.formatted("date_time"),
                 row -> new Sales(row.getInt("n"), DbValues.fromAgorot(row.getLong("total")),
                         DbValues.fromAgorot(row.getLong("credit"))),
                 from, from, to, to).orElseThrow();
     }
 
-    /** What those same invoices were paid with, net of what was given back on them. */
+    /** What those same completed invoices were paid with, net of what was given back on them. */
     public Split salesPaid(Connection c, LocalDateTime from, LocalDateTime to) throws SQLException {
         return split(c, """
                 SELECT p.method, p.amount_agorot AS amount
                 FROM invoice_payment p JOIN invoice i ON i.id = p.invoice_id
-                WHERE p.status = 'active' AND i.status = 'active' AND\s""" + IN_PERIOD.formatted("i.date_time") + """
+                WHERE p.status = 'active' AND i.status = 'active' AND\s""" + NOT_PENDING_I
+                        + " AND " + IN_PERIOD.formatted("i.date_time") + """
 
                 UNION ALL
                 SELECT r.method, -r.amount_agorot
                 FROM refund r JOIN invoice i ON i.id = r.source_id
-                WHERE r.source_type = 'invoice' AND i.status = 'active' AND\s""" + IN_PERIOD.formatted("i.date_time"),
+                WHERE r.source_type = 'invoice' AND i.status = 'active' AND\s""" + NOT_PENDING_I
+                        + " AND " + IN_PERIOD.formatted("i.date_time"),
                 from, from, to, to, from, from, to, to);
     }
 

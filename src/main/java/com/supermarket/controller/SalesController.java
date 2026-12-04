@@ -12,6 +12,7 @@ import com.supermarket.service.DebtService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleDraft;
 import com.supermarket.service.SaleService;
+import com.supermarket.service.SalesDraftService;
 import com.supermarket.util.DbValues;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -116,6 +117,8 @@ public class SalesController {
     @FXML
     private Button saveButton;
     @FXML
+    private Button holdButton;
+    @FXML
     private HBox methods;
     @FXML
     private Label heldLabel;
@@ -135,6 +138,14 @@ public class SalesController {
     // Null while typing a new sale.
     private SaleService.Editable editing;
     private Runnable editDone;
+    // Draft persistence: when set, every change is saved to the database for crash recovery.
+    private SalesDraftService drafts;
+    private long draftId;
+    private Long targetPendingInvoiceId;
+    // Money already received on the pending invoice this basket continues.
+    private BigDecimal deposit = BigDecimal.ZERO;
+    // Skip persistence while loading a draft from the DB, or saves would cycle.
+    private boolean loadingDraft;
 
     /** The widgets of one invoice line. They are updated in place so that a click is never lost. */
     private record Row(HBox box, Label name, TextField price, TextField quantity, Label total) {
@@ -207,6 +218,11 @@ public class SalesController {
             if (event.getCode() == KeyCode.F9) {
                 save();
                 event.consume();
+            } else if (event.getCode() == KeyCode.F10) {
+                if (editing == null) {
+                    hold();
+                }
+                event.consume();
             } else if (event.getCode() == KeyCode.F2) {
                 focusScan();
                 event.consume();
@@ -252,8 +268,120 @@ public class SalesController {
         } catch (SQLException e) {
             databaseError(e);
         }
+        // Save state to the backing draft whenever payment inputs change.
+        cashField.textProperty().addListener((property, previous, text) -> persistDraft());
+        electronicField.textProperty().addListener((property, previous, text) -> persistDraft());
+        method.selectedToggleProperty().addListener((property, previous, selected) -> persistDraft());
+        creditCheck.selectedProperty().addListener((property, previous, selected) -> persistDraft());
+        accountCombo.valueProperty().addListener((property, previous, account) -> persistDraft());
         refreshQuickProducts();
         focusScan();
+    }
+
+    /** Binds this view to a persistent draft. All changes are written through for crash recovery. */
+    void bindDraft(long draftId, Long targetInvoiceId, SalesDraftService drafts) {
+        this.draftId = draftId;
+        this.targetPendingInvoiceId = targetInvoiceId;
+        this.drafts = drafts;
+    }
+
+    long draftId() {
+        return draftId;
+    }
+
+    Long targetInvoiceId() {
+        return targetPendingInvoiceId;
+    }
+
+    /** What the buyer still has to pay for this basket. */
+    private BigDecimal due() {
+        return draft.total().subtract(deposit).max(BigDecimal.ZERO);
+    }
+
+    /** Replaces the view's contents from a saved draft. Persistence is paused while loading. */
+    void loadDraft(com.supermarket.model.SalesDraft d) {
+        loadingDraft = true;
+        try {
+            reset();
+            if (d.customerId() != null) {
+                try {
+                    saleService.searchCustomers("").stream()
+                            .filter(cu -> cu.id() == d.customerId())
+                            .findFirst().ifPresent(this::showCustomer);
+                } catch (SQLException e) {
+                    databaseError(e);
+                }
+            }
+            if (d.accountId() != null) {
+                accountCombo.getItems().stream()
+                        .filter(a -> a.id() == d.accountId())
+                        .findFirst().ifPresent(accountCombo.getSelectionModel()::select);
+            }
+            switch (d.paymentMethod()) {
+                case "electronic" -> method.selectToggle(electronicButton);
+                case "mixed" -> method.selectToggle(mixedButton);
+                default -> method.selectToggle(cashButton);
+            }
+            creditCheck.setSelected(d.creditMode());
+            if (d.cash().signum() > 0) {
+                cashField.setText(DbValues.formatPrice(d.cash()));
+            }
+            if (d.electronic().signum() > 0) {
+                electronicField.setText(DbValues.formatPrice(d.electronic()));
+            }
+            if (!d.lines().isEmpty()) {
+                draft.load(d.lines());
+                for (InvoiceLine line : d.lines()) {
+                    rowsByProduct.put(line.productId(), createRow(line.productId()));
+                    show(line);
+                    rows.getItems().add(line.productId());
+                }
+            }
+            if (targetPendingInvoiceId != null) {
+                try {
+                    deposit = saleService.deposit(targetPendingInvoiceId);
+                    heldLabel.setText("المقبوض سابقاً: " + money(deposit));
+                    visible(heldLabel, true);
+                } catch (BusinessException e) {
+                    showMessage(e.getMessage(), true);
+                } catch (SQLException e) {
+                    databaseError(e);
+                }
+                saveButton.setText("حفظ وإكمال (F9)");
+                holdButton.setText("حفظ معلقة");
+                showMessage("متابعة فاتورة معلقة", false);
+            }
+            refreshTotals();
+        } finally {
+            loadingDraft = false;
+        }
+    }
+
+    /** Called after every mutation to keep the on-disk draft in sync. */
+    private void persistDraft() {
+        if (loadingDraft || drafts == null || draftId == 0 || editing != null) {
+            return;
+        }
+        try {
+            String methodName = method.getSelectedToggle() == electronicButton ? "electronic"
+                    : method.getSelectedToggle() == mixedButton ? "mixed" : "cash";
+            Account account = accountCombo.getValue();
+            BigDecimal cash = cashField.getText().isBlank() ? BigDecimal.ZERO : parseOrZero(cashField.getText());
+            BigDecimal electronic = electronicField.getText().isBlank() ? BigDecimal.ZERO
+                    : parseOrZero(electronicField.getText());
+            drafts.save(draftId, customer == null ? null : customer.id(), cash, electronic,
+                    account == null ? null : account.id(), methodName, creditCheck.isSelected(), draft.lines());
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static BigDecimal parseOrZero(String text) {
+        try {
+            return new BigDecimal(normalizeDigits(text));
+        } catch (NumberFormatException e) {
+            return BigDecimal.ZERO;
+        }
     }
 
     /** Called again when products, prices or the sales ranking may have changed. */
@@ -302,6 +430,7 @@ public class SalesController {
         }
         showCustomer(invoice.customer());
         visible(creditCheck, false);
+        visible(holdButton, false);
         visible(heldLabel, true);
         heldLabel.setText("المقبوض سابقاً: " + money(invoice.held()));
         saveButton.setText("حفظ التعديل (F9)");
@@ -426,9 +555,9 @@ public class SalesController {
                 }
             } else if (creditCheck.isSelected()) {
                 Paid paid = typedPayment();
-                text = "الباقي دين: " + money(draft.total().subtract(paid.cash()).subtract(paid.electronic()));
+                text = "الباقي دين: " + money(due().subtract(paid.cash()).subtract(paid.electronic()));
             } else if (method.getSelectedToggle() == mixedButton && !cashField.getText().isBlank()) {
-                text = "إلكتروني: " + money(draft.total().subtract(parse(cashField.getText())));
+                text = "إلكتروني: " + money(due().subtract(parse(cashField.getText())));
             }
         } catch (BusinessException e) {
             text = e.getMessage();
@@ -442,7 +571,7 @@ public class SalesController {
 
     private Paid typedPayment() {
         Toggle selected = method.getSelectedToggle();
-        BigDecimal total = draft.total();
+        BigDecimal total = due();
         if (editing != null) {
             BigDecimal due = difference();
             if (due.signum() == 0) {
@@ -504,6 +633,7 @@ public class SalesController {
     private void showCustomer(Customer chosen) {
         customer = chosen;
         customerButton.setText(chosen == null ? "اختر الزبون" : CustomerPicker.describe(chosen));
+        persistDraft();
     }
 
     @FXML
@@ -537,7 +667,7 @@ public class SalesController {
             BigDecimal total = draft.total();
             boolean credit = creditCheck.isSelected();
             Paid paid = typedPayment();
-            BigDecimal debt = total.subtract(paid.cash()).subtract(paid.electronic());
+            BigDecimal debt = due().subtract(paid.cash()).subtract(paid.electronic());
             if (!credit && method.getSelectedToggle() == mixedButton
                     && (paid.cash().signum() <= 0 || paid.electronic().signum() <= 0)) {
                 throw new BusinessException("المبلغ النقدي يجب أن يكون أكبر من صفر وأقل من الإجمالي.");
@@ -548,10 +678,16 @@ public class SalesController {
             Account account = accountCombo.getValue();
             Long accountId = paid.electronic().signum() > 0 && account != null ? account.id() : null;
             Customer debtor = credit ? customer : null;
-            long number = saleService.save(draft.lines(), paid.cash(), paid.electronic(), accountId,
-                    debtor == null ? null : debtor.id());
-            reset();
-            refreshQuickProducts();
+            long number;
+            if (targetPendingInvoiceId != null) {
+                saleService.completeFromPending(targetPendingInvoiceId, draft.lines(), paid.cash(),
+                        paid.electronic(), accountId, customer == null ? null : customer.id());
+                number = saleService.receiptById(targetPendingInvoiceId).invoice().invoiceNumber();
+            } else {
+                number = saleService.save(draft.lines(), paid.cash(), paid.electronic(), accountId,
+                        debtor == null ? null : debtor.id());
+            }
+            commitDone(number);
             lastSaved = number;
             printButton.setText("طباعة إيصال الفاتورة " + number);
             visible(printButton, true);
@@ -566,6 +702,56 @@ public class SalesController {
             databaseError(e);
         }
         focusScan();
+    }
+
+    /** Saves the current basket as pending: nothing counts until it becomes completed. */
+    @FXML
+    private void hold() {
+        if (draft.lines().isEmpty()) {
+            return;
+        }
+        try {
+            applyTypedValues();
+            // Holding takes no money unless an amount was typed: a plain cash basket is not paid yet.
+            Paid paid = creditCheck.isSelected() ? typedPayment() : new Paid(BigDecimal.ZERO, BigDecimal.ZERO);
+            Account account = accountCombo.getValue();
+            Long accountId = paid.electronic().signum() > 0 && account != null ? account.id() : null;
+            Long customerId = customer == null ? null : customer.id();
+            long number;
+            if (targetPendingInvoiceId != null) {
+                saleService.updatePending(targetPendingInvoiceId, draft.lines(), paid.cash(), paid.electronic(),
+                        accountId, customerId);
+                number = saleService.receiptById(targetPendingInvoiceId).invoice().invoiceNumber();
+            } else {
+                number = saleService.hold(draft.lines(), paid.cash(), paid.electronic(), accountId, customerId);
+            }
+            commitDone(number);
+            showMessage("عُلّقت الفاتورة رقم " + number + ". اعرضها لاحقاً من قائمة الفواتير.", false);
+        } catch (BusinessException e) {
+            showMessage(e.getMessage(), true);
+        } catch (SQLException e) {
+            databaseError(e);
+        }
+        focusScan();
+    }
+
+    /** Empties the basket after it was saved or held. A tab stays open and gets a fresh draft. */
+    private void commitDone(long number) throws SQLException {
+        long done = draftId;
+        draftId = 0;
+        if (drafts != null && done > 0) {
+            drafts.delete(done);
+        }
+        reset();
+        if (drafts != null) {
+            targetPendingInvoiceId = null;
+            deposit = BigDecimal.ZERO;
+            visible(heldLabel, false);
+            saveButton.setText("حفظ الفاتورة (F9)");
+            holdButton.setText("تعليق (F10)");
+            draftId = drafts.createEmpty(0, null);
+        }
+        refreshQuickProducts();
     }
 
     @FXML
@@ -732,6 +918,11 @@ public class SalesController {
         }
     }
 
+    /** True if this basket has at least one line. */
+    boolean hasLines() {
+        return !draft.lines().isEmpty();
+    }
+
     void addProduct(Product product) {
         attempt(() -> {
             InvoiceLine line = draft.add(product);
@@ -744,6 +935,7 @@ public class SalesController {
             row.box().getStyleClass().add("recent");
             showMessage("أضيف: " + line.productName() + " × " + plain(line.quantity()), false);
             rows.scrollTo(Long.valueOf(line.productId()));
+            persistDraft();
         });
         scanField.clear();
         focusScan();
@@ -795,6 +987,7 @@ public class SalesController {
             attempt(() -> {
                 apply.accept(parse(field.getText()));
                 showMessage("", false);
+                persistDraft();
             });
             show(find(productId));
         };
@@ -812,7 +1005,10 @@ public class SalesController {
     private void step(long productId, BigDecimal change) {
         BigDecimal next = find(productId).quantity().add(change);
         if (next.signum() > 0) {
-            attempt(() -> show(draft.setQuantity(productId, next)));
+            attempt(() -> {
+                show(draft.setQuantity(productId, next));
+                persistDraft();
+            });
         }
     }
 
@@ -822,6 +1018,7 @@ public class SalesController {
         rowsByProduct.remove(productId);
         showMessage("", false);
         refreshTotals();
+        persistDraft();
         focusScan();
     }
 

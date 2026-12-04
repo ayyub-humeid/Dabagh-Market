@@ -7,6 +7,7 @@ import com.supermarket.dao.DebtPaymentDao;
 import com.supermarket.dao.HistoryDao;
 import com.supermarket.dao.InvoiceDao;
 import com.supermarket.dao.InvoicePaymentDao;
+import com.supermarket.dao.InvoicePendingDao;
 import com.supermarket.dao.ProductDao;
 import com.supermarket.dao.RefundDao;
 import com.supermarket.database.DatabaseManager;
@@ -38,6 +39,7 @@ public class SaleService {
     private final DatabaseManager database;
     private final InvoiceDao invoices = new InvoiceDao();
     private final InvoicePaymentDao payments = new InvoicePaymentDao();
+    private final InvoicePendingDao pending = new InvoicePendingDao();
     private final ProductDao products = new ProductDao();
     private final AccountDao accounts = new AccountDao();
     private final CustomerDao customers = new CustomerDao();
@@ -140,6 +142,234 @@ public class SaleService {
         }
     }
 
+    /** Same as receipt() but looks up by the primary-key id rather than the invoice number. */
+    public Receipt receiptById(long invoiceId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            Invoice invoice = invoices.findById(c, invoiceId)
+                    .orElseThrow(() -> new BusinessException("الفاتورة غير موجودة."));
+            Customer customer = invoice.customerId() == null ? null
+                    : customers.findById(c, invoice.customerId()).orElse(null);
+            return new Receipt(invoice, customer);
+        }
+    }
+
+    /** True if the invoice exists and is currently marked pending (not counted as a sale). */
+    public boolean isPending(long invoiceId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return pending.isPending(c, invoiceId);
+        }
+    }
+
+    /** Money received for an invoice, less what was given back on it. */
+    public BigDecimal deposit(long invoiceId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return held(c, activeInvoice(c, invoiceId));
+        }
+    }
+
+    /**
+     * Saves a new pending invoice: lines, payments and header, but no stock change and no debt.
+     * Pending means the sale isn't counted; money paid is held as a deposit.
+     */
+    public long hold(List<InvoiceLine> lines, BigDecimal cash, BigDecimal electronic, Long accountId,
+                     Long customerId) throws SQLException {
+        if (lines.isEmpty()) {
+            throw new BusinessException("الفاتورة فارغة.");
+        }
+        BigDecimal total = lines.stream().map(InvoiceLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = cash.add(electronic);
+        if (cash.signum() < 0 || electronic.signum() < 0 || paid.compareTo(total) > 0) {
+            throw new BusinessException("المبلغ المدفوع غير صحيح.");
+        }
+        if (electronic.signum() > 0 && accountId == null) {
+            throw new BusinessException("اختر الحساب الذي وصل إليه التحويل.");
+        }
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        return database.inTransaction(c -> {
+            long number = invoices.nextNumber(c);
+            // A pending invoice's header reads paid = total, remaining = 0; the real deposit is the
+            // sum of its payment rows. This keeps the "no debt" invariant without needing a customer.
+            long invoiceId = invoices.insert(c, new Invoice(0, number, now, customerId, total, total,
+                    BigDecimal.ZERO, RecordStatus.ACTIVE, null, List.of(), List.of()));
+            for (InvoiceLine line : lines) {
+                invoices.insertLine(c, invoiceId, line);
+            }
+            pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
+            pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
+            pending.markPending(c, invoiceId, now);
+            return number;
+        });
+    }
+
+    /**
+     * Replaces lines and payments on an existing pending invoice, then marks it completed: stock
+     * is deducted and any unpaid remainder becomes the customer's debt. Fails if the invoice is not
+     * pending.
+     */
+    public void completeFromPending(long invoiceId, List<InvoiceLine> lines, BigDecimal cash,
+                                    BigDecimal electronic, Long accountId, Long customerId)
+            throws SQLException {
+        applyToPending(invoiceId, lines, cash, electronic, accountId, customerId, false);
+    }
+
+    /** Replaces lines and payments on an existing pending invoice, keeping it pending. */
+    public void updatePending(long invoiceId, List<InvoiceLine> lines, BigDecimal cash,
+                              BigDecimal electronic, Long accountId, Long customerId) throws SQLException {
+        applyToPending(invoiceId, lines, cash, electronic, accountId, customerId, true);
+    }
+
+    private void applyToPending(long invoiceId, List<InvoiceLine> lines, BigDecimal cash,
+                                BigDecimal electronic, Long accountId, Long customerId,
+                                boolean stayPending) throws SQLException {
+        if (lines.isEmpty()) {
+            throw new BusinessException("الفاتورة فارغة.");
+        }
+        if (cash.signum() < 0 || electronic.signum() < 0) {
+            throw new BusinessException("المبلغ غير صحيح.");
+        }
+        if (electronic.signum() > 0 && accountId == null) {
+            throw new BusinessException("اختر الحساب الذي وصل إليه التحويل.");
+        }
+        BigDecimal total = lines.stream().map(InvoiceLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            if (!pending.isPending(c, invoiceId)) {
+                throw new BusinessException("هذه الفاتورة ليست معلقة.");
+            }
+            BigDecimal heldSoFar = held(c, old);
+            BigDecimal actualPaid = heldSoFar.add(cash).add(electronic);
+            if (actualPaid.compareTo(total) > 0) {
+                throw new BusinessException("المبلغ المقبوض أكبر من إجمالي الفاتورة.");
+            }
+            BigDecimal realRemaining = total.subtract(actualPaid);
+            if (!stayPending && realRemaining.signum() > 0 && customerId == null) {
+                throw new BusinessException("اختر الزبون لتسجيل الباقي ديناً عليه.");
+            }
+            history.insert(c, new History(0, "invoice", invoiceId, HistoryAction.EDIT, old.toString(), null, now));
+            invoices.deleteLines(c, invoiceId);
+            for (InvoiceLine line : lines) {
+                invoices.insertLine(c, invoiceId, line);
+            }
+            // Pending header reads paid=total, remaining=0 so the schema's no-debt-without-customer check
+            // is satisfied; the real deposit lives in the payment rows.
+            BigDecimal headerPaid = stayPending ? total : actualPaid;
+            BigDecimal headerRemaining = stayPending ? BigDecimal.ZERO : realRemaining;
+            invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), customerId, total,
+                    headerPaid, headerRemaining, old.status(), old.notes(), List.of(), List.of()));
+            pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
+            pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
+            if (stayPending) {
+                return null;
+            }
+            // Completing: deduct stock and record debt.
+            for (InvoiceLine line : lines) {
+                if (products.findById(c, line.productId()).isEmpty()) {
+                    throw new BusinessException("المنتج \"" + line.productName() + "\" لم يعد موجوداً.");
+                }
+                products.adjustQuantity(c, line.productId(), line.quantity().negate());
+            }
+            if (realRemaining.signum() > 0) {
+                debts.insert(c, new Debt(0, customerId, invoiceId, realRemaining, now,
+                        "فاتورة رقم " + old.invoiceNumber(), RecordStatus.ACTIVE));
+            }
+            pending.unmark(c, invoiceId);
+            return null;
+        });
+    }
+
+    /**
+     * Flips a completed invoice to pending: products return to stock and any unpaid amount leaves
+     * the customer's debts. Money already paid stays recorded, now held as a deposit.
+     */
+    public void toPending(long invoiceId, DebtService.RefundBy refundBy) throws SQLException {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            if (pending.isPending(c, invoiceId)) {
+                throw new BusinessException("الفاتورة معلقة من قبل.");
+            }
+            history.insert(c, new History(0, "invoice", invoiceId, HistoryAction.EDIT,
+                    "state=completed", "state=pending", now));
+            for (InvoiceLine line : old.lines()) {
+                products.adjustQuantity(c, line.productId(), line.quantity());
+            }
+            Debt debt = debts.findActiveByInvoice(c, invoiceId).orElse(null);
+            if (debt != null) {
+                debts.setStatus(c, debt.id(), RecordStatus.CANCELLED);
+                customerService.giveBackExcess(c, debt.customerId(), debt.id(), refundBy, now);
+            }
+            // Flip header to the "pending" shape: paid = total, remaining = 0 (real deposit stays in payment rows).
+            invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), old.customerId(),
+                    old.total(), old.total(), BigDecimal.ZERO, old.status(), old.notes(), List.of(), List.of()));
+            pending.markPending(c, invoiceId, now);
+            return null;
+        });
+    }
+
+    /**
+     * Flips a pending invoice to completed: stock is deducted and any unpaid remainder becomes the
+     * customer's debt.
+     */
+    public void toCompleted(long invoiceId) throws SQLException {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            if (!pending.isPending(c, invoiceId)) {
+                throw new BusinessException("الفاتورة ليست معلقة.");
+            }
+            // The real deposit is in the payment rows; the header had paid=total, remaining=0 while pending.
+            BigDecimal actualPaid = held(c, old);
+            BigDecimal realRemaining = old.total().subtract(actualPaid);
+            if (realRemaining.signum() > 0 && old.customerId() == null) {
+                throw new BusinessException("أضف الزبون أولاً لتسجيل الباقي ديناً عليه.");
+            }
+            history.insert(c, new History(0, "invoice", invoiceId, HistoryAction.EDIT,
+                    "state=pending", "state=completed", now));
+            for (InvoiceLine line : old.lines()) {
+                if (products.findById(c, line.productId()).isEmpty()) {
+                    throw new BusinessException("المنتج \"" + line.productName() + "\" لم يعد موجوداً.");
+                }
+                products.adjustQuantity(c, line.productId(), line.quantity().negate());
+            }
+            invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), old.customerId(),
+                    old.total(), actualPaid, realRemaining, old.status(), old.notes(), List.of(), List.of()));
+            if (realRemaining.signum() > 0) {
+                debts.insert(c, new Debt(0, old.customerId(), invoiceId, realRemaining, now,
+                        "فاتورة رقم " + old.invoiceNumber(), RecordStatus.ACTIVE));
+            }
+            pending.unmark(c, invoiceId);
+            return null;
+        });
+    }
+
+    /** Deletes a pending invoice entirely: payments and lines are removed. Money paid must be returned first. */
+    public void discardPending(long invoiceId, PaymentMethod refundMethod, Long accountId) throws SQLException {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        database.inTransaction(c -> {
+            Invoice old = activeInvoice(c, invoiceId);
+            if (!pending.isPending(c, invoiceId)) {
+                throw new BusinessException("الفاتورة ليست معلقة.");
+            }
+            BigDecimal refund = held(c, old);
+            if (refund.signum() > 0 && refundMethod == null) {
+                throw new BusinessException("حدد طريقة إرجاع المبلغ المحجوز.");
+            }
+            if (refund.signum() > 0 && refundMethod == PaymentMethod.ELECTRONIC && accountId == null) {
+                throw new BusinessException("اختر الحساب الذي خرج منه المبلغ.");
+            }
+            history.insert(c, new History(0, "invoice", invoiceId, HistoryAction.DELETE, old.toString(), null, now));
+            if (refund.signum() > 0) {
+                refunds.insert(c, new Refund(0, RefundSource.INVOICE, invoiceId, old.customerId(), refund,
+                        refundMethod, refundMethod == PaymentMethod.ELECTRONIC ? accountId : null, now, null,
+                        "إلغاء فاتورة معلقة رقم " + old.invoiceNumber()));
+            }
+            pending.unmark(c, invoiceId);
+            invoices.setStatus(c, invoiceId, RecordStatus.DELETED);
+            return null;
+        });
+    }
+
     public Editable openForEdit(long invoiceId) throws SQLException {
         try (Connection c = database.getConnection()) {
             Invoice invoice = activeInvoice(c, invoiceId);
@@ -176,6 +406,9 @@ public class SaleService {
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         database.inTransaction(c -> {
             Invoice old = activeInvoice(c, invoiceId);
+            if (pending.isPending(c, invoiceId)) {
+                throw new BusinessException("الفاتورة معلقة. استخدم متابعة الشراء.");
+            }
             BigDecimal total = lines.stream().map(InvoiceLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal held = held(c, old);
             BigDecimal moved = cash.add(electronic);
@@ -255,8 +488,12 @@ public class SaleService {
             history.insert(c, new History(0, "invoice", invoiceId,
                     status == RecordStatus.CANCELLED ? HistoryAction.CANCEL : HistoryAction.DELETE,
                     old.toString(), null, now));
-            for (InvoiceLine line : old.lines()) {
-                products.adjustQuantity(c, line.productId(), line.quantity());
+            if (pending.isPending(c, invoiceId)) {
+                pending.unmark(c, invoiceId);
+            } else {
+                for (InvoiceLine line : old.lines()) {
+                    products.adjustQuantity(c, line.productId(), line.quantity());
+                }
             }
             Debt debt = debts.findActiveByInvoice(c, invoiceId).orElse(null);
             if (debt != null) {

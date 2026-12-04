@@ -140,7 +140,8 @@ final class DashboardView {
                 line("نقد من تحصيل الديون", collected.cash()),
                 line("أرجعنا للزبائن", returned.cash().negate()),
                 line("دفعنا للموردين", supplied.cash().negate()),
-                rule(), total, rule(),
+                rule(), total,
+                line("منه محجوز لفواتير معلقة", services.reports().pendingCash()), rule(),
                 line("صافي الإلكتروني", electronic),
                 line("مصاريف اليوم (غير مخصومة)", spent));
         paper.getStyleClass().add("slip");

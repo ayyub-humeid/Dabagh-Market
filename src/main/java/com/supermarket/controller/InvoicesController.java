@@ -75,10 +75,15 @@ public class InvoicesController {
     @FXML
     private Button editButton;
     @FXML
+    private Button continueButton;
+    @FXML
+    private Button toggleStateButton;
+    @FXML
     private Button cancelButton;
     @FXML
     private Button deleteButton;
     private SaleService saleService;
+    private LongConsumer onContinuePending;
 
     private final ObservableList<InvoiceService.Row> invoices = FXCollections.observableArrayList();
     private final FilteredList<InvoiceService.Row> visible = new FilteredList<>(invoices);
@@ -94,8 +99,8 @@ public class InvoicesController {
         column(customerColumn, row -> row.customer() == null ? "—" : row.customer().name());
         column(totalColumn, row -> DbValues.formatPrice(row.invoice().total()));
         column(paidColumn, row -> DbValues.formatPrice(row.invoice().paid()));
-        column(debtColumn, row -> DbValues.formatPrice(row.invoice().remaining()));
-        column(statusColumn, row -> statusName(row.invoice().status()));
+        column(debtColumn, row -> row.pending() ? "—" : DbValues.formatPrice(row.invoice().remaining()));
+        column(statusColumn, row -> row.pending() ? "معلقة" : statusName(row.invoice().status()));
         statusColumn.setCellFactory(column -> new TableCell<>() {
             @Override
             protected void updateItem(String name, boolean empty) {
@@ -105,7 +110,8 @@ public class InvoicesController {
                 getStyleClass().removeIf(style -> style.startsWith("status-"));
                 InvoiceService.Row row = empty || getTableRow() == null ? null : getTableRow().getItem();
                 if (row != null) {
-                    getStyleClass().add("status-" + row.invoice().status().dbValue());
+                    String style = row.pending() ? "pending" : row.invoice().status().dbValue();
+                    getStyleClass().add("status-" + style);
                 }
             }
         });
@@ -114,8 +120,14 @@ public class InvoicesController {
         table.setPlaceholder(new Label("لا توجد فواتير مطابقة"));
         table.getSelectionModel().selectedItemProperty().addListener((property, previous, row) -> {
             boolean closed = row == null || row.invoice().status() != RecordStatus.ACTIVE;
-            printButton.setDisable(closed);
-            editButton.setDisable(closed);
+            boolean pending = row != null && row.pending();
+            printButton.setDisable(closed || pending);
+            // Edit uses the saved-invoice path, which only applies to completed invoices.
+            editButton.setDisable(closed || pending);
+            // Continue only makes sense on pending invoices.
+            continueButton.setDisable(!pending);
+            toggleStateButton.setDisable(closed);
+            toggleStateButton.setText(pending ? "جعلها مكتملة" : "جعلها معلقة");
             cancelButton.setDisable(closed);
             deleteButton.setDisable(closed);
             showDetails(row);
@@ -173,11 +185,51 @@ public class InvoicesController {
         customerField.textProperty().addListener((property, previous, text) -> filterCustomer(text));
     }
 
-    void setUp(InvoiceService service, SaleService saleService, LongConsumer onEdit) {
+    void setUp(InvoiceService service, SaleService saleService, LongConsumer onEdit,
+               LongConsumer onContinuePending) {
         this.service = service;
         this.saleService = saleService;
         this.onEdit = onEdit;
+        this.onContinuePending = onContinuePending;
         today();
+    }
+
+    @FXML
+    private void continueSelected() {
+        InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
+        if (row != null && row.pending() && onContinuePending != null) {
+            onContinuePending.accept(row.invoice().id());
+        }
+    }
+
+    @FXML
+    private void toggleState() {
+        InvoiceService.Row row = table.getSelectionModel().getSelectedItem();
+        if (row == null || row.invoice().status() != RecordStatus.ACTIVE) {
+            return;
+        }
+        try {
+            if (row.pending()) {
+                // Pending → completed: stock goes out and any remaining becomes the customer's debt.
+                if (!Dialogs.confirm(table, "جعل الفاتورة مكتملة؟ سيُخصم المخزون "
+                        + "ويُسجَّل الدين إن وجد.", "إكمال")) {
+                    return;
+                }
+                saleService.toCompleted(row.invoice().id());
+            } else {
+                // Completed → pending: products return to stock, debt is cancelled, money paid is held.
+                if (!Dialogs.confirm(table, "جعل الفاتورة معلقة؟ يعود المخزون "
+                        + "ويُلغى دينها، ويبقى المبلغ المدفوع محجوزاً.", "تعليق")) {
+                    return;
+                }
+                saleService.toPending(row.invoice().id(), null);
+            }
+            load();
+        } catch (BusinessException e) {
+            Dialogs.error(table, e.getMessage());
+        } catch (SQLException e) {
+            databaseError(e);
+        }
     }
 
     @FXML
@@ -287,7 +339,7 @@ public class InvoicesController {
 
     /** Cancelled and deleted invoices are listed but never counted. */
     private void showSummary() {
-        var counted = visible.stream().map(InvoiceService.Row::invoice)
+        var counted = visible.stream().filter(row -> !row.pending()).map(InvoiceService.Row::invoice)
                 .filter(invoice -> invoice.status() == RecordStatus.ACTIVE).toList();
         summaryLabel.setText("الفواتير الفعّالة: " + counted.size()
                 + "    المبيعات: " + sum(counted.stream().map(Invoice::total).toList())
@@ -295,7 +347,7 @@ public class InvoicesController {
                 + "    الدين: " + sum(counted.stream().map(Invoice::remaining).toList()) + " شيكل"
                 + (accountCombo.getValue() == null || accountCombo.getValue().id() == 0 ? ""
                 : "\nوصل إلى الحساب من هذه الفواتير: " + sum(visible.stream()
-                .filter(row -> row.invoice().status() == RecordStatus.ACTIVE)
+                .filter(row -> row.invoice().status() == RecordStatus.ACTIVE && !row.pending())
                 .map(InvoiceService.Row::toAccount).toList()) + " شيكل"));
     }
 

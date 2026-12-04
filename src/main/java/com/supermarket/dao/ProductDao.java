@@ -65,7 +65,7 @@ public class ProductDao {
                 SELECT p.* FROM product p
                 LEFT JOIN (SELECT l.product_id, COUNT(DISTINCT l.invoice_id) AS times
                            FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id
-                           WHERE i.status = 'active'
+                           WHERE i.status = 'active' AND i.id NOT IN (SELECT invoice_id FROM invoice_pending)
                            GROUP BY l.product_id) s ON s.product_id = p.id
                 ORDER BY COALESCE(s.times, 0) DESC, p.name
                 LIMIT ?""",

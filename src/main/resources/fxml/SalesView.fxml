@@ -81,6 +81,8 @@
             <Label fx:id="restLabel" styleClass="summary-caption" wrapText="true" minHeight="-Infinity"/>
             <Button fx:id="saveButton" text="حفظ الفاتورة (F9)" onAction="#save" maxWidth="Infinity"
                     styleClass="pay-button" focusTraversable="false"/>
+            <Button fx:id="holdButton" text="تعليق (F10)" onAction="#hold" maxWidth="Infinity"
+                    styleClass="secondary" focusTraversable="false"/>
             <Button fx:id="clearButton" text="تفريغ الفاتورة" onAction="#clearInvoice" maxWidth="Infinity"
                     styleClass="secondary" focusTraversable="false"/>
         </VBox>

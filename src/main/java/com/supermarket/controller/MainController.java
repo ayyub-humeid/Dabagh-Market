@@ -13,6 +13,7 @@ import com.supermarket.service.DebtService;
 import com.supermarket.service.InvoiceService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.SaleService;
+import com.supermarket.service.SalesDraftService;
 import com.supermarket.service.SettingsService;
 import com.supermarket.util.Theme;
 import javafx.fxml.FXML;
@@ -63,10 +64,10 @@ public class MainController {
     private ExpenseService expenses;
     private ReportService reports;
     private BackupService backups;
+    private SalesDraftService drafts;
     private Theme theme;
-    // Kept while the app runs, so an unfinished invoice survives a visit to another section.
-    private Parent salesView;
-    private SalesController sales;
+    // Kept while the app runs; each tab is a buyer's basket backed by a draft in the database.
+    private SalesTabs salesTabs;
 
     @FXML
     private void initialize() {
@@ -98,7 +99,8 @@ public class MainController {
     /** Call once, after the view is placed in a scene. */
     public void setUp(SettingsService settings, CategoryService categories, ProductService products,
                       SaleService saleService, InvoiceService invoices,
-                      CustomerService customers, DebtService debts) throws SQLException {
+                      CustomerService customers, DebtService debts,
+                      SalesDraftService drafts) throws SQLException {
         this.settings = settings;
         this.categories = categories;
         this.products = products;
@@ -106,6 +108,7 @@ public class MainController {
         this.invoices = invoices;
         this.customers = customers;
         this.debts = debts;
+        this.drafts = drafts;
         applyTheme(settings.loadTheme());
         // The first page was selected before the services arrived.
         show((Section) navigation.getSelectedToggle().getUserData());
@@ -201,7 +204,7 @@ public class MainController {
         var services = new DashboardView.Services(reports, debts, suppliers, products, expenses);
         contentArea.getChildren().setAll(new DashboardView(services, this::open, product -> {
             open(Section.SALES);
-            sales.addProduct(product);
+            salesTabs.addProductToCurrent(product);
         }).node());
     }
 
@@ -212,20 +215,17 @@ public class MainController {
     }
 
     private void showSales() {
-        if (salesView == null) {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/SalesView.fxml"));
-            try {
-                salesView = loader.load();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-            sales = loader.getController();
-            sales.setUp(products, saleService);
+        if (salesTabs == null) {
+            salesTabs = new SalesTabs(drafts, products, saleService);
         }
-        contentArea.getChildren().setAll(salesView);
-        sales.refreshAccounts();
-        sales.refreshQuickProducts();
-        sales.focusScan();
+        contentArea.getChildren().setAll(salesTabs.node());
+        salesTabs.onOpen();
+    }
+
+    /** From the invoices page: open a pending invoice in a new sales tab to continue it. */
+    void continuePending(long invoiceId) {
+        open(Section.SALES);
+        salesTabs.continuePending(invoiceId);
     }
 
     private void showInvoices() {
@@ -238,7 +238,7 @@ public class MainController {
         }
         InvoicesController list = loader.getController();
         Parent listView = (Parent) contentArea.getChildren().getFirst();
-        list.setUp(invoices, saleService, id -> editInvoice(id, listView, list));
+        list.setUp(invoices, saleService, id -> editInvoice(id, listView, list), this::continuePending);
     }
 
     /** The list stays loaded behind the editor, so its filters are still there afterwards. */

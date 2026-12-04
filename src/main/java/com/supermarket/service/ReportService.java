@@ -27,6 +27,13 @@ public class ReportService {
         this.customers = new CustomerService(database);
     }
 
+    /** Cash now in the drawer that belongs to pending invoices. */
+    public java.math.BigDecimal pendingCash() throws SQLException {
+        try (Connection c = database.getConnection()) {
+            return new com.supermarket.dao.InvoicePendingDao().held(c, "cash");
+        }
+    }
+
     /** Both days are included; null leaves that side open. Debtors are as of now. */
     public Report report(LocalDate fromDay, LocalDate toDay) throws SQLException {
         LocalDateTime from = fromDay == null ? null : fromDay.atStartOfDay();
