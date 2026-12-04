@@ -99,8 +99,8 @@ public class ProductService {
         if (name.isEmpty()) {
             throw new BusinessException("اكتب اسم المنتج.");
         }
-        if (purchasePrice == null || purchasePrice.signum() < 0) {
-            throw new BusinessException("سعر الشراء يجب أن يكون موجب.");
+        if (purchasePrice == null || purchasePrice.signum() <= 0) {
+            throw new BusinessException("سعر الشراء يجب أن يكون أكبر من صفر، ليحسب الربح بدقة.");
         }
         if (salePrice == null || salePrice.signum() < 0) {
             throw new BusinessException("سعر البيع يجب أن يكون موجب.");

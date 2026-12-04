@@ -183,13 +183,20 @@ final class DashboardView {
 
     private Region attention() throws SQLException {
         VBox panel = panel(heading("يحتاج انتباهك"));
-        List<Product> empty = services.products().search("", null).stream()
-                .filter(p -> p.quantity().signum() <= 0)
-                .toList();
+        List<Product> all = services.products().search("", null);
+        List<Product> empty = all.stream().filter(p -> p.quantity().signum() <= 0).toList();
         if (!empty.isEmpty()) {
             String names = empty.stream().limit(3).map(Product::name).collect(Collectors.joining("، "));
             panel.getChildren().add(alert("منتجات نفدت من المخزون: " + empty.size(),
                     names + (empty.size() > 3 ? " وغيرها" : ""), "المنتجات", Section.PRODUCTS));
+        }
+        // Without a purchase price there is no cost, so profit for these goods looks like the whole sale.
+        List<Product> noCost = all.stream().filter(p -> p.purchasePrice().signum() <= 0).toList();
+        if (!noCost.isEmpty()) {
+            String names = noCost.stream().limit(3).map(Product::name).collect(Collectors.joining("، "));
+            panel.getChildren().add(alert("منتجات بدون سعر شراء: " + noCost.size(),
+                    names + (noCost.size() > 3 ? " وغيرها" : "") + " (الربح غير دقيق)",
+                    "المنتجات", Section.PRODUCTS));
         }
         List<SupplierService.Account> unpaid = services.suppliers().accounts("").stream()
                 .filter(a -> a.owed().signum() > 0)
