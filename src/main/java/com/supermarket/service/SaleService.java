@@ -5,6 +5,7 @@ import com.supermarket.dao.CustomerDao;
 import com.supermarket.dao.DebtDao;
 import com.supermarket.dao.DebtPaymentDao;
 import com.supermarket.dao.HistoryDao;
+import com.supermarket.dao.InvoiceCostDao;
 import com.supermarket.dao.InvoiceDao;
 import com.supermarket.dao.InvoicePaymentDao;
 import com.supermarket.dao.InvoicePendingDao;
@@ -46,6 +47,7 @@ public class SaleService {
     private final DebtDao debts = new DebtDao();
     private final DebtPaymentDao debtPayments = new DebtPaymentDao();
     private final RefundDao refunds = new RefundDao();
+    private final InvoiceCostDao costs = new InvoiceCostDao();
     private final HistoryDao history = new HistoryDao();
 
     /** A saved invoice opened for editing. "held" is what was received for it, minus refunds. */
@@ -122,6 +124,7 @@ public class SaleService {
             long invoiceId = invoices.insert(c, new Invoice(0, number, now, customerId, total, paid,
                     remaining, RecordStatus.ACTIVE, null, List.of(), List.of()));
             addLines(c, invoiceId, lines);
+            recordCosts(c, invoiceId, lines);
             pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
             pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             if (remaining.signum() > 0) {
@@ -194,6 +197,7 @@ public class SaleService {
             for (InvoiceLine line : lines) {
                 invoices.insertLine(c, invoiceId, line);
             }
+            recordCosts(c, invoiceId, lines);
             pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
             pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             pending.markPending(c, invoiceId, now);
@@ -251,6 +255,8 @@ public class SaleService {
             for (InvoiceLine line : lines) {
                 invoices.insertLine(c, invoiceId, line);
             }
+            costs.deleteByInvoice(c, invoiceId);
+            recordCosts(c, invoiceId, lines);
             // Pending header reads paid=total, remaining=0 so the schema's no-debt-without-customer check
             // is satisfied; the real deposit lives in the payment rows.
             BigDecimal headerPaid = stayPending ? total : actualPaid;
@@ -443,6 +449,8 @@ public class SaleService {
             }
             invoices.deleteLines(c, invoiceId);
             addLines(c, invoiceId, lines);
+            costs.deleteByInvoice(c, invoiceId);
+            recordCosts(c, invoiceId, lines);
             invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), customerId, total, paid,
                     remaining, old.status(), old.notes(), List.of(), List.of()));
 
@@ -585,6 +593,18 @@ public class SaleService {
         if (amount.signum() > 0) {
             payments.insert(c, new InvoicePayment(0, invoiceId, amount, method, accountId, when,
                     null, null, PaymentStatus.ACTIVE));
+        }
+    }
+
+    private void recordCosts(Connection c, long invoiceId, List<InvoiceLine> lines) throws SQLException {
+        for (InvoiceLine line : lines) {
+            products.findById(c, line.productId()).ifPresent(product -> {
+                try {
+                    costs.insert(c, invoiceId, line.productId(), product.purchasePrice());
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
         }
     }
 }

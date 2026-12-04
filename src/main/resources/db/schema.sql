@@ -214,6 +214,15 @@ CREATE TABLE IF NOT EXISTS expense_monthly (
 
 CREATE INDEX IF NOT EXISTS idx_expense_monthly_template ON expense_monthly(template_id, month);
 
+-- The purchase price of each product at the time of sale, so profit can be calculated later.
+-- Old invoices without a row here use the product's current purchase price (approximate).
+CREATE TABLE IF NOT EXISTS invoice_cost (
+    invoice_id INTEGER NOT NULL REFERENCES invoice(id),
+    product_id INTEGER NOT NULL REFERENCES product(id),
+    purchase_price_agorot INTEGER NOT NULL CHECK (purchase_price_agorot >= 0),
+    PRIMARY KEY (invoice_id, product_id)
+);
+
 CREATE TABLE IF NOT EXISTS refund (
     id INTEGER PRIMARY KEY,
     source_type TEXT NOT NULL CHECK (source_type IN ('invoice', 'debt')),
@@ -273,3 +282,4 @@ CREATE INDEX IF NOT EXISTS idx_refund_account ON refund(account_id, date_time);
 CREATE INDEX IF NOT EXISTS idx_refund_customer ON refund(customer_id);
 CREATE INDEX IF NOT EXISTS idx_expense_date ON expense(date_time);
 CREATE INDEX IF NOT EXISTS idx_expense_category ON expense(category);
+CREATE INDEX IF NOT EXISTS idx_invoice_cost_invoice ON invoice_cost(invoice_id);
