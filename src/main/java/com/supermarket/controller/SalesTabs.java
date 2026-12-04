@@ -99,7 +99,10 @@ final class SalesTabs {
         controller.setUp(products, saleService);
         controller.bindDraft(draft.id(), draft.targetInvoiceId(), drafts);
         controller.loadDraft(draft);
-        Tab tab = new Tab("زبون " + ++opened, view);
+        Tab tab = new Tab(null, view);
+        String numbered = "زبون " + ++opened;
+        tab.textProperty().bind(controller.customerName().map(name -> name.isEmpty() ? numbered : name)
+                .orElse(numbered));
         tab.setUserData(controller);
         tab.setOnCloseRequest(event -> {
             // Removed here rather than by the TabPane, so a replacement can be opened afterwards.

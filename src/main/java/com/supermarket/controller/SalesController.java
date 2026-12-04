@@ -16,6 +16,8 @@ import com.supermarket.service.SalesDraftService;
 import com.supermarket.util.DbValues;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.util.Duration;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -135,6 +137,7 @@ public class SalesController {
     private ProductService products;
     private SaleService saleService;
     private Customer customer;
+    private final ReadOnlyStringWrapper customerName = new ReadOnlyStringWrapper("");
     // Null while typing a new sale.
     private SaleService.Editable editing;
     private Runnable editDone;
@@ -283,6 +286,11 @@ public class SalesController {
         this.draftId = draftId;
         this.targetPendingInvoiceId = targetInvoiceId;
         this.drafts = drafts;
+    }
+
+    /** Empty until a customer is chosen. */
+    ReadOnlyStringProperty customerName() {
+        return customerName.getReadOnlyProperty();
     }
 
     long draftId() {
@@ -534,7 +542,7 @@ public class SalesController {
         boolean credit = creditCheck.isSelected();
         boolean mixed = selected == mixedButton;
         visible(accountRow, selected != cashButton);
-        visible(customerButton, credit);
+        visible(customerButton, true);
         visible(amounts, credit || mixed);
         // On credit one box holds what is paid now. A mixed credit sale needs both parts.
         visible(electronicField, credit && mixed);
@@ -632,7 +640,8 @@ public class SalesController {
 
     private void showCustomer(Customer chosen) {
         customer = chosen;
-        customerButton.setText(chosen == null ? "اختر الزبون" : CustomerPicker.describe(chosen));
+        customerButton.setText(chosen == null ? "اختر الزبون (اختياري)" : CustomerPicker.describe(chosen));
+        customerName.set(chosen == null ? "" : chosen.name());
         persistDraft();
     }
 
@@ -685,7 +694,7 @@ public class SalesController {
                 number = saleService.receiptById(targetPendingInvoiceId).invoice().invoiceNumber();
             } else {
                 number = saleService.save(draft.lines(), paid.cash(), paid.electronic(), accountId,
-                        debtor == null ? null : debtor.id());
+                        customer == null ? null : customer.id());
             }
             commitDone(number);
             lastSaved = number;

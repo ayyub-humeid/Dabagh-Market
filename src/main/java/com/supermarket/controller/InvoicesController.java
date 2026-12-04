@@ -96,7 +96,7 @@ public class InvoicesController {
     private void initialize() {
         column(numberColumn, row -> String.valueOf(row.invoice().invoiceNumber()));
         column(dateColumn, row -> row.invoice().dateTime().format(MINUTE));
-        column(customerColumn, row -> row.customer() == null ? "—" : row.customer().name());
+        column(customerColumn, row -> row.customer() == null ? "زبون نقدي" : row.customer().name());
         column(totalColumn, row -> DbValues.formatPrice(row.invoice().total()));
         column(paidColumn, row -> DbValues.formatPrice(row.invoice().paid()));
         column(debtColumn, row -> row.pending() ? "—" : DbValues.formatPrice(row.invoice().remaining()));
