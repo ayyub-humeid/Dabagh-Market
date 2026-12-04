@@ -52,6 +52,9 @@ public class ProductService {
         final String barcodeStr = barcode.strip();
         final String nameStr = name.strip();
         final String unitStr = unit.strip();
+        if (quantity == null || quantity.signum() < 0) {
+            throw new BusinessException("الكمية لا يمكن أن تكون سالبة.");
+        }
         database.inTransaction(c -> {
             validate(c, barcodeStr, nameStr, purchasePrice, salePrice, unitStr, 0);
             products.insert(c, new Product(0, barcodeStr, nameStr, categoryId, purchasePrice, salePrice, quantity, unitStr));
