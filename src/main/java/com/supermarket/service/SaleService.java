@@ -22,18 +22,23 @@ import com.supermarket.model.InvoiceLine;
 import com.supermarket.model.InvoicePayment;
 import com.supermarket.model.PaymentMethod;
 import com.supermarket.model.PaymentStatus;
+import com.supermarket.model.Product;
 import com.supermarket.model.RecordStatus;
 import com.supermarket.model.Refund;
 import com.supermarket.model.RefundSource;
+import com.supermarket.util.DbValues;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class SaleService {
 
@@ -97,6 +102,37 @@ public class SaleService {
     }
 
     /**
+     * What the cashier should hear about before the sale goes through: more than the stock, or a
+     * price under cost. Neither blocks it. editingId is the completed invoice being edited, whose
+     * own quantities have already left the stock, or null.
+     */
+    public List<String> warnings(List<InvoiceLine> lines, Long editingId) throws SQLException {
+        try (Connection c = database.getConnection()) {
+            Map<Long, BigDecimal> already = editingId == null ? Map.of()
+                    : invoices.findById(c, editingId).map(Invoice::lines).orElse(List.of()).stream()
+                            .collect(Collectors.toMap(InvoiceLine::productId, InvoiceLine::quantity, BigDecimal::add));
+            List<String> result = new ArrayList<>();
+            for (InvoiceLine line : lines) {
+                Product product = products.findById(c, line.productId()).orElse(null);
+                if (product == null) {
+                    continue;
+                }
+                BigDecimal available = product.quantity()
+                        .add(already.getOrDefault(line.productId(), BigDecimal.ZERO));
+                if (line.quantity().compareTo(available) > 0) {
+                    result.add("الكمية أكبر من المخزون: " + line.productName() + " (المتوفر "
+                            + DbValues.formatQuantity(available) + ")");
+                }
+                if (line.unitPrice().compareTo(product.purchasePrice()) < 0) {
+                    result.add("سعر البيع أقل من سعر الشراء: " + line.productName() + " (الشراء "
+                            + DbValues.formatPrice(product.purchasePrice()) + ")");
+                }
+            }
+            return result;
+        }
+    }
+
+    /**
      * Saves a sale: invoice, lines, payments, debt and stock, all or nothing.
      * What is not paid becomes the customer's debt.
      * Returns the invoice number.
@@ -124,7 +160,7 @@ public class SaleService {
             long invoiceId = invoices.insert(c, new Invoice(0, number, now, customerId, total, paid,
                     remaining, RecordStatus.ACTIVE, null, List.of(), List.of()));
             addLines(c, invoiceId, lines);
-            recordCosts(c, invoiceId, lines);
+            recordCosts(c, invoiceId, List.of(), lines);
             pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
             pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             if (remaining.signum() > 0) {
@@ -197,7 +233,7 @@ public class SaleService {
             for (InvoiceLine line : lines) {
                 invoices.insertLine(c, invoiceId, line);
             }
-            recordCosts(c, invoiceId, lines);
+            recordCosts(c, invoiceId, List.of(), lines);
             pay(c, invoiceId, cash, PaymentMethod.CASH, null, now);
             pay(c, invoiceId, electronic, PaymentMethod.ELECTRONIC, accountId, now);
             pending.markPending(c, invoiceId, now);
@@ -255,8 +291,7 @@ public class SaleService {
             for (InvoiceLine line : lines) {
                 invoices.insertLine(c, invoiceId, line);
             }
-            costs.deleteByInvoice(c, invoiceId);
-            recordCosts(c, invoiceId, lines);
+            recordCosts(c, invoiceId, old.lines(), lines);
             // Pending header reads paid=total, remaining=0 so the schema's no-debt-without-customer check
             // is satisfied; the real deposit lives in the payment rows.
             BigDecimal headerPaid = stayPending ? total : actualPaid;
@@ -449,8 +484,7 @@ public class SaleService {
             }
             invoices.deleteLines(c, invoiceId);
             addLines(c, invoiceId, lines);
-            costs.deleteByInvoice(c, invoiceId);
-            recordCosts(c, invoiceId, lines);
+            recordCosts(c, invoiceId, old.lines(), lines);
             invoices.update(c, new Invoice(invoiceId, old.invoiceNumber(), old.dateTime(), customerId, total, paid,
                     remaining, old.status(), old.notes(), List.of(), List.of()));
 
@@ -596,15 +630,22 @@ public class SaleService {
         }
     }
 
-    private void recordCosts(Connection c, long invoiceId, List<InvoiceLine> lines) throws SQLException {
+    /**
+     * Records today's purchase price for products that are new to the invoice. Products it already
+     * had keep their cost, and old invoices without one stay marked approximate.
+     */
+    private void recordCosts(Connection c, long invoiceId, List<InvoiceLine> before, List<InvoiceLine> lines)
+            throws SQLException {
+        Set<Long> already = before.stream().map(InvoiceLine::productId).collect(Collectors.toSet());
+        costs.keepOnly(c, invoiceId, lines.stream().map(InvoiceLine::productId).toList());
         for (InvoiceLine line : lines) {
-            products.findById(c, line.productId()).ifPresent(product -> {
-                try {
-                    costs.insert(c, invoiceId, line.productId(), product.purchasePrice());
-                } catch (SQLException e) {
-                    throw new IllegalStateException(e);
-                }
-            });
+            if (already.contains(line.productId())) {
+                continue;
+            }
+            Product product = products.findById(c, line.productId()).orElse(null);
+            if (product != null) {
+                costs.insertIfAbsent(c, invoiceId, line.productId(), product.purchasePrice());
+            }
         }
     }
 }

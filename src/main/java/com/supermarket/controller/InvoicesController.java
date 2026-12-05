@@ -29,6 +29,7 @@ import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.List;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -211,8 +212,10 @@ public class InvoicesController {
         try {
             if (row.pending()) {
                 // Pending → completed: stock goes out and any remaining becomes the customer's debt.
-                if (!Dialogs.confirm(table, "جعل الفاتورة مكتملة؟ سيُخصم المخزون "
-                        + "ويُسجَّل الدين إن وجد.", "إكمال")) {
+                List<String> warnings = saleService.warnings(
+                        saleService.receiptById(row.invoice().id()).invoice().lines(), null);
+                if (!Dialogs.confirm(table, (warnings.isEmpty() ? "" : String.join("\n", warnings) + "\n\n")
+                        + "جعل الفاتورة مكتملة؟ سيُخصم المخزون ويُسجَّل الدين إن وجد.", "إكمال")) {
                     return;
                 }
                 saleService.toCompleted(row.invoice().id());

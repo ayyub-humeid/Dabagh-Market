@@ -64,7 +64,7 @@ public class SalesController {
     // Below this the invoice lines would be squeezed, so the product cards step aside.
     private static final double MIN_WIDTH_WITH_CARDS = 890;
     private static final double PRICE_WIDTH = 68;
-    private static final double QUANTITY_WIDTH = 120;
+    private static final double QUANTITY_WIDTH = 150;
     private static final double TOTAL_WIDTH = 72;
     private static final double REMOVE_WIDTH = 30;
 
@@ -687,6 +687,9 @@ public class SalesController {
             Account account = accountCombo.getValue();
             Long accountId = paid.electronic().signum() > 0 && account != null ? account.id() : null;
             Customer debtor = credit ? customer : null;
+            if (!acceptWarnings(null)) {
+                return;
+            }
             long number;
             if (targetPendingInvoiceId != null) {
                 saleService.completeFromPending(targetPendingInvoiceId, draft.lines(), paid.cash(),
@@ -711,6 +714,12 @@ public class SalesController {
             databaseError(e);
         }
         focusScan();
+    }
+
+    private boolean acceptWarnings(Long editingId) throws SQLException {
+        List<String> warnings = saleService.warnings(draft.lines(), editingId);
+        return warnings.isEmpty()
+                || Dialogs.confirm(root, String.join("\n", warnings) + "\n\nمتابعة الحفظ؟", "متابعة");
     }
 
     /** Saves the current basket as pending: nothing counts until it becomes completed. */
@@ -792,6 +801,9 @@ public class SalesController {
                 return;
             }
             debtRefund = chosen.get();
+        }
+        if (!acceptWarnings(editing.invoice().id())) {
+            return;
         }
         saleService.edit(editing.invoice().id(), draft.lines(), paid.cash(), paid.electronic(),
                 paid.electronic().signum() > 0 && account != null ? account.id() : null,
