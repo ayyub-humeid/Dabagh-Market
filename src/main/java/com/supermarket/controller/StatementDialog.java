@@ -134,7 +134,7 @@ final class StatementDialog {
             items.setTitle("أصناف فاتورة رقم " + invoice.invoiceNumber());
             TableView<InvoiceLine> lineTable = Ui.table("لا توجد أصناف");
             Ui.column(lineTable, "المنتج", 220, InvoiceLine::productName);
-            Ui.column(lineTable, "الكمية", 100, l -> l.quantity().toPlainString() + " " + l.unit());
+            Ui.column(lineTable, "الكمية", 100, l -> DbValues.formatQuantity(l.quantity()) + " " + l.unit());
             Ui.column(lineTable, "السعر", 100, l -> DbValues.formatPrice(l.unitPrice()));
             Ui.column(lineTable, "الإجمالي", 100, l -> DbValues.formatPrice(l.lineTotal()));
             lineTable.getItems().setAll(invoice.lines());

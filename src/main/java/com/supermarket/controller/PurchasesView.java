@@ -53,7 +53,7 @@ final class PurchasesView {
     private final TextField notes = Ui.field("رقم فاتورة المورد أو ملاحظة", 220);
     private final TextField search = Ui.field("باركود أو اسم المنتج", 180);
     private final ListView<Product> suggestions = new ListView<>();
-    private final TextField quantity = Ui.field("1", 60);
+    private final TextField quantity = Ui.field("1", 90);
     private final TextField price = Ui.field("0.00", 80);
     private final TableView<PurchaseLine> lines = Ui.table("أضف المنتجات المشتراة");
     private final TextField cash = Ui.field("0.00", 90);
