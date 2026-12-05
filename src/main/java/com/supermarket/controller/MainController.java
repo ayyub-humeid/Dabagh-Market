@@ -1,5 +1,6 @@
 package com.supermarket.controller;
 
+import com.supermarket.database.DatabaseManager;
 import com.supermarket.service.AccountService;
 import com.supermarket.service.BackupService;
 import com.supermarket.service.BusinessException;
@@ -7,6 +8,7 @@ import com.supermarket.service.ExpenseService;
 import com.supermarket.service.PurchaseService;
 import com.supermarket.service.ReportService;
 import com.supermarket.service.SupplierService;
+import com.supermarket.service.UpdateService;
 import com.supermarket.service.CategoryService;
 import com.supermarket.service.CustomerService;
 import com.supermarket.service.DebtService;
@@ -184,6 +186,8 @@ public class MainController {
             case EXPENSES -> new ExpensesView(expenses).node();
             case REPORTS -> new ReportsView(reports, products, suppliers).node();
             case BACKUP -> new BackupView(backups).node();
+            case SETTINGS -> new SettingsView(new UpdateService(), backups,
+                    DatabaseManager.defaultDatabaseFile().toAbsolutePath().getParent()).node();
             default -> null;
         };
         if (view != null) {

@@ -1,4 +1,5 @@
 module com.supermarket {
+    requires java.net.http;
     requires javafx.controls;
     requires javafx.fxml;
     requires java.sql;
