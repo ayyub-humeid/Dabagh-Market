@@ -58,6 +58,15 @@ public class ReportService {
         }
     }
 
+    public List<ReportDao.Movement> productMovement(long productId, LocalDate fromDay, LocalDate toDay)
+            throws SQLException {
+        LocalDateTime from = fromDay == null ? null : fromDay.atStartOfDay();
+        LocalDateTime to = toDay == null ? null : toDay.plusDays(1).atStartOfDay();
+        try (Connection c = database.getConnection()) {
+            return reports.productMovement(c, productId, from, to);
+        }
+    }
+
     public List<ReportDao.Day> days() throws SQLException {
         try (Connection c = database.getConnection()) {
             return reports.days(c);

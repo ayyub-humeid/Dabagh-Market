@@ -5,7 +5,9 @@ import com.supermarket.util.DbValues;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 
 /** Totals for a period. "from" is inclusive, "to" is exclusive, null means open ended. */
 public class ReportDao {
@@ -87,7 +89,7 @@ public class ReportDao {
                          THEN CAST(l.quantity_milli AS REAL) / 1000.0 * ic.purchase_price_agorot
                          ELSE CAST(l.quantity_milli AS REAL) / 1000.0 * p.purchase_price_agorot
                     END), 0) AS cost,
-                    SUM(CASE WHEN ic.purchase_price_agorot IS NULL OR p.purchase_price_agorot = 0 THEN 1 ELSE 0 END) AS approx
+                    SUM(CASE WHEN COALESCE(ic.purchase_price_agorot, 0) = 0 THEN 1 ELSE 0 END) AS approx
                 FROM invoice_line l
                 JOIN invoice i ON i.id = l.invoice_id
                 LEFT JOIN invoice_cost ic ON ic.invoice_id = l.invoice_id AND ic.product_id = l.product_id
@@ -103,16 +105,39 @@ public class ReportDao {
     }
 
     public Expenses expenses(Connection c, LocalDateTime from, LocalDateTime to) throws SQLException {
-        return Sql.one(c, """
-                SELECT COALESCE(SUM(CASE WHEN m.template_id IS NULL THEN e.amount_agorot ELSE 0 END), 0) AS daily,
-                       COALESCE(SUM(CASE WHEN m.template_id IS NOT NULL THEN e.amount_agorot ELSE 0 END), 0) AS monthly
-                FROM expense e LEFT JOIN expense_monthly m ON m.expense_id = e.id
-                WHERE\s""" + IN_PERIOD.formatted("e.date_time"),
-                row -> {
-                    BigDecimal d = DbValues.fromAgorot(row.getLong("daily"));
-                    BigDecimal m = DbValues.fromAgorot(row.getLong("monthly"));
-                    return new Expenses(d, m, d.add(m));
-                }, from, from, to, to).orElseThrow();
+        BigDecimal daily = Sql.one(c, """
+                SELECT COALESCE(SUM(amount_agorot), 0) AS daily FROM expense
+                WHERE id NOT IN (SELECT expense_id FROM expense_monthly) AND\s""" + IN_PERIOD.formatted("date_time"),
+                row -> DbValues.fromAgorot(row.getLong("daily")), from, from, to, to).orElseThrow();
+        BigDecimal monthly = monthlyShares(c).entrySet().stream()
+                .filter(e -> (from == null || !e.getKey().isBefore(from.toLocalDate()))
+                        && (to == null || e.getKey().isBefore(to.toLocalDate())))
+                .map(java.util.Map.Entry::getValue)
+                .reduce(new BigDecimal("0.00"), BigDecimal::add);
+        return new Expenses(daily, monthly, daily.add(monthly));
+    }
+
+    /**
+     * A paid monthly expense counts a share on each day of the month it pays for, up to today, so
+     * one day does not carry the whole rent. The shares of a finished month add up to the amount.
+     */
+    private java.util.Map<LocalDate, BigDecimal> monthlyShares(Connection c) throws SQLException {
+        java.util.Map<LocalDate, BigDecimal> result = new java.util.HashMap<>();
+        LocalDate today = LocalDate.now();
+        for (Object[] paid : Sql.list(c, """
+                SELECT m.month, e.amount_agorot FROM expense_monthly m JOIN expense e ON e.id = m.expense_id""",
+                row -> new Object[] {row.getString("month"), row.getLong("amount_agorot")})) {
+            YearMonth month = YearMonth.parse((String) paid[0]);
+            long amount = (Long) paid[1];
+            int length = month.lengthOfMonth();
+            long counted = 0;
+            for (int day = 1; day <= length && !month.atDay(day).isAfter(today); day++) {
+                long upTo = Math.round((double) amount * day / length);
+                result.merge(month.atDay(day), DbValues.fromAgorot(upTo - counted), BigDecimal::add);
+                counted = upTo;
+            }
+        }
+        return result;
     }
 
     /** Top selling products by revenue in the period. */
@@ -186,7 +211,8 @@ public class ReportDao {
 
     /** Every day that had a completed sale or an expense, newest first. */
     public java.util.List<Day> days(Connection c) throws SQLException {
-        return Sql.list(c, """
+        java.util.Map<String, Day> byDay = new java.util.TreeMap<>(java.util.Comparator.reverseOrder());
+        for (Day day : Sql.list(c, """
                 SELECT day, SUM(sales) AS sales, SUM(cost) AS cost, SUM(spent) AS spent, MAX(approx) AS approx
                 FROM (
                     SELECT substr(date_time, 1, 10) AS day, total_agorot AS sales, 0 AS cost, 0 AS spent, 0 AS approx
@@ -195,7 +221,7 @@ public class ReportDao {
                     UNION ALL
                     SELECT substr(i.date_time, 1, 10), 0,
                            l.quantity_milli / 1000.0 * COALESCE(ic.purchase_price_agorot, p.purchase_price_agorot), 0,
-                           (ic.purchase_price_agorot IS NULL OR p.purchase_price_agorot = 0)
+                           (COALESCE(ic.purchase_price_agorot, 0) = 0)
                     FROM invoice_line l
                     JOIN invoice i ON i.id = l.invoice_id
                     JOIN product p ON p.id = l.product_id
@@ -204,11 +230,48 @@ public class ReportDao {
 
                     UNION ALL
                     SELECT substr(date_time, 1, 10), 0, 0, amount_agorot, 0 FROM expense
+                    WHERE id NOT IN (SELECT expense_id FROM expense_monthly)
                 )
-                GROUP BY day ORDER BY day DESC""",
+                GROUP BY day""",
                 row -> new Day(row.getString("day"), DbValues.fromAgorot(row.getLong("sales")),
                         DbValues.fromAgorot(Math.round(row.getDouble("cost"))),
-                        DbValues.fromAgorot(row.getLong("spent")), row.getInt("approx") > 0));
+                        DbValues.fromAgorot(row.getLong("spent")), row.getInt("approx") > 0))) {
+            byDay.put(day.date(), day);
+        }
+        BigDecimal none = new BigDecimal("0.00");
+        monthlyShares(c).forEach((date, share) -> byDay.merge(date.toString(),
+                new Day(date.toString(), none, none, share, false),
+                (a, b) -> new Day(a.date(), a.sales(), a.cost(), a.expenses().add(b.expenses()), a.approximate())));
+        return java.util.List.copyOf(byDay.values());
+    }
+
+    /** One line of a product's movement: quantity is positive for goods in, negative for goods out. */
+    public record Movement(LocalDateTime dateTime, String type, long number, BigDecimal quantity) {
+    }
+
+    /** Completed sales, standing purchases and stock counts of one product, newest first. A count has number 0. */
+    public java.util.List<Movement> productMovement(Connection c, long productId, LocalDateTime from,
+                                                    LocalDateTime to) throws SQLException {
+        return Sql.list(c, """
+                SELECT i.date_time AS at, 'بيع' AS type, i.invoice_number AS number, -l.quantity_milli AS qty
+                FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id
+                WHERE l.product_id = ? AND i.status = 'active' AND\s""" + NOT_PENDING_I + " AND "
+                        + IN_PERIOD.formatted("i.date_time") + """
+
+                UNION ALL
+                SELECT p.date_time, 'شراء', p.invoice_number, l.quantity_milli
+                FROM purchase_line l JOIN purchase_invoice p ON p.id = l.purchase_invoice_id
+                WHERE l.product_id = ? AND p.id NOT IN (SELECT purchase_invoice_id FROM purchase_cancel) AND\s"""
+                        + IN_PERIOD.formatted("p.date_time") + """
+
+                UNION ALL
+                SELECT date_time, 'جرد: ' || reason, 0, after_milli - before_milli
+                FROM stock_adjustment WHERE product_id = ? AND\s""" + IN_PERIOD.formatted("date_time") + """
+
+                ORDER BY at DESC""",
+                row -> new Movement(DbValues.toDateTime(row.getString("at")), row.getString("type"),
+                        row.getLong("number"), DbValues.fromMilli(row.getLong("qty"))),
+                productId, from, from, to, to, productId, from, from, to, to, productId, from, from, to, to);
     }
 
     private Split split(Connection c, String rows, Object... values) throws SQLException {

@@ -1,12 +1,15 @@
 package com.supermarket.controller;
 
 import com.supermarket.dao.ReportDao;
+import com.supermarket.model.Product;
 import com.supermarket.service.CustomerService;
 import com.supermarket.service.ProductService;
 import com.supermarket.service.ReportService;
 import com.supermarket.service.SupplierService;
+import com.supermarket.util.DbValues;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -19,12 +22,17 @@ import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.function.Function;
 
 /** Sales, money received, profit, expenses and debts for a day, a month or any period. */
 final class ReportsView {
+
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final ReportService service;
     private final ProductService products;
@@ -39,6 +47,9 @@ final class ReportsView {
     private final TableView<CustomerService.Account> debtors = Ui.table("لا توجد ديون");
     private final VBox root;
     private boolean loading;
+    // The report open under the cards, redrawn when the period changes.
+    private Runnable openReport;
+    private Product movementOf;
 
     ReportsView(ReportService service, ProductService products, SupplierService suppliers) {
         this.service = service;
@@ -46,11 +57,12 @@ final class ReportsView {
         this.suppliers = suppliers;
 
         HBox period = Ui.period(from, to);
-        Button today = Ui.button("اليوم", "secondary",
-                () -> show(LocalDate.now(), LocalDate.now()));
+        // The shop's week runs from Saturday.
+        Button week = Ui.button("هذا الأسبوع", "secondary",
+                () -> show(LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY)), LocalDate.now()));
         Button month = Ui.button("هذا الشهر", "secondary",
                 () -> show(LocalDate.now().withDayOfMonth(1), LocalDate.now()));
-        period.getChildren().addAll(today, month);
+        period.getChildren().addAll(week, month);
 
         Ui.column(debtors, "الزبون", 260, a -> a.customer().name());
         Ui.column(debtors, "الهاتف", 160, a -> Ui.text(a.customer().phone()));
@@ -107,7 +119,7 @@ final class ReportsView {
                     line("إجمالي المبيعات", report.sales().total()),
                     line("تكلفة البضاعة المباعة", report.cogs().total()),
                     line("مصاريف يومية", report.expenses().daily()),
-                    line("مصاريف شهرية", report.expenses().monthly()));
+                    line("حصة المصاريف الشهرية", report.expenses().monthly()));
             BigDecimal owed = report.debtors().stream().map(CustomerService.Account::balance)
                     .reduce(Ui.zero(), BigDecimal::add);
             fill(debts, "الديون المستحقة الآن", owed,
@@ -117,6 +129,9 @@ final class ReportsView {
                     line("منه إلكتروني", report.debtCollections().electronic()));
             debtors.getItems().setAll(report.debtors());
         });
+        if (openReport != null) {
+            openReport.run();
+        }
     }
 
     private FlowPane reportButtons() {
@@ -126,12 +141,16 @@ final class ReportsView {
                 reportBtn("الأكثر ربحاً", this::showMostProfitable),
                 reportBtn("بضاعة راكدة", this::showSlowMoving),
                 reportBtn("مخزون منخفض", this::showLowStock),
-                reportBtn("مستحقات الموردين", this::showSupplierOwed));
+                reportBtn("مستحقات الموردين", this::showSupplierOwed),
+                reportBtn("حركة منتج", this::showMovement));
         return pane;
     }
 
     private Button reportBtn(String text, Runnable action) {
-        return Ui.button(text, "action", action);
+        return Ui.button(text, "action", () -> {
+            openReport = action;
+            action.run();
+        });
     }
 
     private void showTopSellers() {
@@ -177,7 +196,7 @@ final class ReportsView {
                     .toList();
             TableView<com.supermarket.model.Product> table = Ui.table("لا توجد منتجات بمخزون منخفض");
             col(table, "المنتج", 250, com.supermarket.model.Product::name);
-            col(table, "الكمية", 120, p -> p.quantity().toPlainString() + " " + p.unit());
+            col(table, "الكمية", 120, p -> DbValues.formatQuantity(p.quantity()) + " " + p.unit());
             col(table, "سعر الشراء", 120, p -> Ui.money(p.purchasePrice()));
             col(table, "سعر البيع", 120, p -> Ui.money(p.salePrice()));
             table.getItems().setAll(low);
@@ -202,10 +221,45 @@ final class ReportsView {
         });
     }
 
+    private void showMovement() {
+        if (products == null) return;
+        Ui.run(root, () -> {
+            ComboBox<Product> product = new ComboBox<>();
+            product.setPromptText("اختر المنتج");
+            product.setPrefWidth(280);
+            Ui.names(product, Product::name);
+            product.getItems().setAll(products.search("", null));
+            TableView<ReportDao.Movement> table = Ui.table("اختر منتجاً لعرض حركته في الفترة");
+            col(table, "التاريخ", 160, m -> m.dateTime().format(WHEN));
+            col(table, "الحركة", 180, ReportDao.Movement::type);
+            col(table, "رقم الفاتورة", 100, m -> m.number() == 0 ? "—" : String.valueOf(m.number()));
+            col(table, "دخل", 100, m -> m.quantity().signum() > 0
+                    ? DbValues.formatQuantity(m.quantity()) : "—");
+            col(table, "خرج", 100, m -> m.quantity().signum() < 0
+                    ? DbValues.formatQuantity(m.quantity().negate()) : "—");
+            Label stock = new Label();
+            product.valueProperty().addListener((property, previous, chosen) -> Ui.run(root, () -> {
+                movementOf = chosen;
+                table.getItems().setAll(service.productMovement(chosen.id(), from.getValue(), to.getValue()));
+                table.setPlaceholder(new Label("لا توجد حركة في الفترة"));
+                stock.setText("المخزون الحالي: " + DbValues.formatQuantity(chosen.quantity()) + " " + chosen.unit());
+            }));
+            showDetail("حركة منتج", table);
+            ((VBox) detailArea.getChildren().getFirst()).getChildren().add(1, Ui.row(product, stock));
+            if (movementOf != null) {
+                product.getItems().stream().filter(p -> p.id() == movementOf.id()).findFirst()
+                        .ifPresent(product::setValue);
+            }
+        });
+    }
+
     private void showDetail(String title, TableView<?> table) {
         Label heading = new Label(title);
         heading.getStyleClass().add("label-bold");
-        Button close = Ui.button("إغلاق", "secondary", () -> detailArea.getChildren().clear());
+        Button close = Ui.button("إغلاق", "secondary", () -> {
+            openReport = null;
+            detailArea.getChildren().clear();
+        });
         VBox box = new VBox(8, Ui.row(heading, Ui.spring(), close), table);
         box.getStyleClass().add("form-box");
         detailArea.getChildren().setAll(box);
@@ -215,7 +269,7 @@ final class ReportsView {
         @SuppressWarnings("unchecked")
         TableView<ReportDao.ProductSales> t = (TableView<ReportDao.ProductSales>) table;
         col(t, "المنتج", 250, ReportDao.ProductSales::productName);
-        col(t, "الكمية", 120, r -> r.quantity().toPlainString() + " " + r.unit());
+        col(t, "الكمية", 120, r -> DbValues.formatQuantity(r.quantity()) + " " + r.unit());
         col(t, "الإيراد", 120, r -> Ui.money(r.revenue()));
     }
 

@@ -139,7 +139,7 @@ final class DashboardView {
                 line("منها دين", report.sales().credit()),
                 line("تكلفة البضاعة المباعة", report.cogs().total().negate()),
                 line("مصاريف يومية", report.expenses().daily().negate()),
-                line("مصاريف شهرية", report.expenses().monthly().negate()),
+                line("حصة المصاريف الشهرية", report.expenses().monthly().negate()),
                 rule(),
                 line("صافي النقد", cash),
                 line("نقد محجوز لفواتير معلقة", services.reports().pendingCash()));
