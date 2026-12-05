@@ -36,7 +36,16 @@ public class ProductDao {
                 DbValues.toMilli(change), productId);
     }
 
+    public void logAdjustment(Connection c, long productId, BigDecimal before, BigDecimal after, String reason,
+                              java.time.LocalDateTime when) throws SQLException {
+        Sql.insert(c, "INSERT INTO stock_adjustment (product_id, before_milli, after_milli, reason, date_time) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                productId, DbValues.toMilli(before), DbValues.toMilli(after), reason, when);
+    }
+
     public void delete(Connection c, long id) throws SQLException {
+        // A refused delete rolls this back with it.
+        Sql.execute(c, "DELETE FROM stock_adjustment WHERE product_id = ?", id);
         Sql.executeOne(c, "DELETE FROM product WHERE id = ?", id);
     }
 

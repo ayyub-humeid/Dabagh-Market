@@ -223,6 +223,18 @@ CREATE TABLE IF NOT EXISTS invoice_cost (
     PRIMARY KEY (invoice_id, product_id)
 );
 
+-- A stock count or correction: what the quantity was, what was found on the shelf, and why.
+CREATE TABLE IF NOT EXISTS stock_adjustment (
+    id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES product(id),
+    before_milli INTEGER NOT NULL,
+    after_milli INTEGER NOT NULL CHECK (after_milli >= 0),
+    reason TEXT NOT NULL,
+    date_time TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_adjustment_product ON stock_adjustment(product_id, date_time);
+
 CREATE TABLE IF NOT EXISTS refund (
     id INTEGER PRIMARY KEY,
     source_type TEXT NOT NULL CHECK (source_type IN ('invoice', 'debt')),

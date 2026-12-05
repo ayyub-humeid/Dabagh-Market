@@ -9,8 +9,12 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -18,6 +22,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
@@ -72,6 +77,8 @@ public class ProductsController {
     private Button editButton;
     @FXML
     private Button deleteButton;
+    @FXML
+    private Button stockButton;
 
     private final ObservableList<Product> products = FXCollections.observableArrayList();
     private final FilteredList<Product> visible = new FilteredList<>(products);
@@ -138,6 +145,7 @@ public class ProductsController {
         var nothingSelected = table.getSelectionModel().selectedItemProperty().isNull();
         editButton.disableProperty().bind(nothingSelected);
         deleteButton.disableProperty().bind(nothingSelected);
+        stockButton.disableProperty().bind(nothingSelected);
 
         table.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
@@ -227,6 +235,52 @@ public class ProductsController {
         }
         run(() -> {
             service.delete(selected.id());
+            cancelEdit();
+            reload();
+        });
+    }
+
+    /** For a stock count, damaged goods or a mistake: sets the quantity without a sale or a purchase. */
+    @FXML
+    private void adjustStock() {
+        Product selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        TextField counted = new TextField();
+        TextField reason = new TextField();
+        reason.setPromptText("مثال: جرد، تالف");
+        Label failure = new Label();
+        failure.getStyleClass().addAll("sale-message", "error");
+        failure.setWrapText(true);
+        ButtonType yes = new ButtonType("حفظ", ButtonBar.ButtonData.OK_DONE);
+        Alert dialog = Dialogs.alert(table, Alert.AlertType.NONE, "", yes,
+                new ButtonType("إلغاء", ButtonBar.ButtonData.CANCEL_CLOSE));
+        dialog.setTitle("تعديل المخزون");
+        VBox form = new VBox(8,
+                new Label(selected.name() + "    المخزون المسجل: "
+                        + selected.quantity().stripTrailingZeros().toPlainString() + " " + selected.unit()),
+                new Label("الكمية الموجودة فعلياً"), counted, new Label("السبب"), reason, failure);
+        form.setPrefWidth(340);
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().lookupButton(yes).addEventFilter(ActionEvent.ACTION, event -> {
+            try {
+                service.adjustStock(selected.id(),
+                        new BigDecimal(SalesController.normalizeDigits(counted.getText())), reason.getText());
+                return;
+            } catch (NumberFormatException e) {
+                failure.setText("اكتب الكمية رقماً.");
+            } catch (BusinessException e) {
+                failure.setText(e.getMessage());
+            } catch (SQLException e) {
+                e.printStackTrace();
+                failure.setText("تعذر الوصول إلى قاعدة البيانات.");
+            }
+            event.consume();
+        });
+        dialog.setOnShown(event -> counted.requestFocus());
+        dialog.showAndWait();
+        run(() -> {
             cancelEdit();
             reload();
         });

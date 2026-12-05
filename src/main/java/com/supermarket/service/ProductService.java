@@ -10,6 +10,8 @@ import com.supermarket.util.DbValues;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -75,6 +77,32 @@ public class ProductService {
             }
             products.update(c, new Product(id, barcodeStr, nameStr, categoryId, purchasePrice, salePrice,
                     old.get().quantity(), unitStr));
+            return null;
+        });
+    }
+
+    /**
+     * Sets the stock to what was counted on the shelf. Only the quantity changes: no money, sales or
+     * profit. The old quantity and the reason are kept.
+     */
+    public void adjustStock(long id, BigDecimal counted, String reason) throws SQLException {
+        if (counted == null || counted.signum() < 0 || counted.compareTo(new BigDecimal("1000000")) > 0
+                || counted.stripTrailingZeros().scale() > 3) {
+            throw new BusinessException("الكمية غير صحيحة.");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new BusinessException("اكتب سبب التعديل.");
+        }
+        database.inTransaction(c -> {
+            Product product = products.findById(c, id)
+                    .orElseThrow(() -> new BusinessException("المنتج غير موجود."));
+            BigDecimal change = counted.subtract(product.quantity());
+            if (change.signum() == 0) {
+                throw new BusinessException("الكمية لم تتغير.");
+            }
+            products.adjustQuantity(c, id, change);
+            products.logAdjustment(c, id, product.quantity(), counted, reason.strip(),
+                    LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
             return null;
         });
     }
